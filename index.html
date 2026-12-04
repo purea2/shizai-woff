@@ -1,0 +1,189 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>資材の増減</title>
+<style>
+/* VOICE 倉庫の棚の前で、片手で数を直す道具。静かで大きく、押し間違えにくい
+   IDEA  倉庫の棚札（品名の札に、規格ごとの数が並ぶ）
+   COLOUR 白地に配管の青、減らすは赤、増やすは緑
+   TYPE  Noto Sans JP、数は太く
+   LAYOUT 上に検索と種類、下に品名ごとの札。押したら下に「取り消し」 */
+:root{color-scheme:light;--bg:#f3f5f8;--card:#fff;--ink:#16202c;--muted:#5f6b7a;--line:#dfe4ea;--blue:#1d5fa8;--blue-soft:#e6eef8;--minus:#c0392b;--minus-soft:#fbeceb;--plus:#1e7a46;--plus-soft:#e6f4ec;--zero:#9aa5b1}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Noto Sans JP","Hiragino Sans",system-ui,sans-serif;padding-bottom:calc(90px + env(safe-area-inset-bottom))}
+header{position:sticky;top:0;z-index:5;background:var(--blue);color:#fff;padding:calc(10px + env(safe-area-inset-top)) 14px 10px}
+h1{margin:0;font-size:18px;font-weight:700}
+.me{font-size:12px;opacity:.85}
+.tools{display:flex;gap:8px;margin-top:8px}
+.tools input{flex:1;font:inherit;font-size:16px;border:0;border-radius:10px;padding:9px 12px}
+.tools button{flex:none;border:1px solid #ffffff88;background:transparent;color:#fff;border-radius:10px;padding:0 12px;font:inherit;font-size:14px}
+.tools button[aria-pressed=true]{background:#fff;color:var(--blue)}
+.chips{display:flex;gap:6px;overflow-x:auto;padding:10px 14px 4px;scrollbar-width:none}
+.chip{flex:none;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:999px;padding:6px 12px;font:inherit;font-size:14px}
+.chip[aria-pressed=true]{background:var(--blue);border-color:var(--blue);color:#fff}
+main{padding:6px 12px}
+.tag{background:var(--card);border:1px solid var(--line);border-radius:12px;margin:10px 0;overflow:hidden}
+.tag h2{margin:0;font-size:15px;padding:9px 12px;background:var(--blue-soft);color:var(--blue)}
+.row{display:grid;grid-template-columns:minmax(0,1fr) 48px 52px 48px;align-items:center;gap:6px;padding:6px 10px;border-top:1px solid var(--line)}
+.row:first-of-type{border-top:0}
+.spec{font-size:16px}
+.who{display:block;font-size:11px;color:var(--muted)}
+.qty{text-align:center;font-size:22px;font-weight:800;font-variant-numeric:tabular-nums}
+.qty.z{color:var(--zero)}
+.b{height:44px;border-radius:10px;font-size:24px;font-weight:700;line-height:1;border:1px solid}
+.b.m{background:var(--minus-soft);color:var(--minus);border-color:#e8b4ae}
+.b.p{background:var(--plus-soft);color:var(--plus);border-color:#a9d4ba}
+.b:disabled{opacity:.35}
+.b:active{transform:scale(.96)}
+.empty,.msg{text-align:center;color:var(--muted);padding:40px 16px}
+.toast{position:fixed;left:12px;right:12px;bottom:calc(12px + env(safe-area-inset-bottom));background:#16202c;color:#fff;border-radius:12px;padding:12px 14px;display:flex;gap:10px;align-items:center;transform:translateY(160%);transition:transform .2s}
+.toast.on{transform:none}
+.toast span{flex:1;font-size:14px}
+.toast button{flex:none;background:#fff;color:#16202c;border:0;border-radius:8px;padding:8px 12px;font:inherit;font-size:14px;font-weight:700}
+.tabs{display:flex;gap:0;margin:8px 12px 0;border:1px solid var(--line);border-radius:10px;overflow:hidden;background:var(--card)}
+.tabs button{flex:1;border:0;background:transparent;font:inherit;font-size:14px;padding:8px;color:var(--muted)}
+.tabs button[aria-selected=true]{background:var(--blue);color:#fff}
+.log{background:var(--card);border:1px solid var(--line);border-radius:12px;margin:10px 0}
+.log div{padding:8px 12px;border-top:1px solid var(--line);font-size:14px}
+.log div:first-child{border-top:0}
+.log .t{color:var(--muted);font-size:12px}
+.d.m{color:var(--minus);font-weight:700}.d.p{color:var(--plus);font-weight:700}
+@media (prefers-reduced-motion:reduce){.toast{transition:none}}
+</style>
+</head>
+<body>
+<header>
+  <h1>資材の増減（小田原営業所 倉庫）</h1>
+  <div class="me" id="me">読み込み中…</div>
+  <div class="tools">
+    <input id="q" type="search" placeholder="品名・規格で探す（例：エルボ 25）" aria-label="探す">
+    <button id="have" type="button" aria-pressed="true">あるものだけ</button>
+  </div>
+</header>
+<div class="tabs" role="tablist">
+  <button id="tabList" role="tab" aria-selected="true" type="button">在庫</button>
+  <button id="tabLog" role="tab" aria-selected="false" type="button">最近の記録</button>
+</div>
+<div class="chips" id="chips"></div>
+<main id="main"><p class="msg">読み込み中…</p></main>
+<div class="toast" id="toast" role="status"><span id="toastText"></span><button id="undo" type="button">取り消し</button></div>
+
+<script charset="utf-8" src="https://static.worksmobile.net/static/wm/woff/edge/3.7.4/sdk.js"></script>
+<script src="config.js"></script>
+<script>
+{
+  const $ = id => document.getElementById(id);
+  const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  const tidy = s => String(s ?? '').replace(/[\s　]+/g, ' ').trim();
+  let token = '', items = [], sheetFilter = '', onlyHave = true, view = 'list', lastUndo = null, toastTimer = null;
+  const busy = new Set();
+
+  async function api(body) {
+    const res = await fetch(CONFIG.gasUrl, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(Object.assign({ token }, body)) });
+    const j = await res.json();
+    if (!j.ok) throw new Error(j.error || 'error');
+    return j;
+  }
+
+  const ERR = { not_signed_in: 'ラインワークスから開いてください', not_member: 'ラインワークスのログインが切れました。開き直してください', other_company: 'この会社の人だけが使えます', below_zero: '0より少なくはできません', no_item: 'その品目が見つかりません', bad_delta: '数の指定が正しくありません' };
+  const errText = e => ERR[e.message] || ('うまくいきませんでした（' + e.message + '）');
+
+  function chips() {
+    const sheets = [...new Set(items.map(x => x.sheet))];
+    const label = s => tidy(s).replace(/^資材管理表\s*/, '').replace(/^[（(]|[）)]$/g, '') || s;
+    $('chips').innerHTML = ['<button class="chip" type="button" data-s="" aria-pressed="' + (sheetFilter === '') + '">すべて</button>']
+      .concat(sheets.map(s => '<button class="chip" type="button" data-s="' + esc(s) + '" aria-pressed="' + (sheetFilter === s) + '">' + esc(label(s)) + '</button>')).join('');
+  }
+
+  function renderList() {
+    const q = tidy($('q').value).toLowerCase().split(' ').filter(Boolean);
+    const shown = items.filter(x => (!sheetFilter || x.sheet === sheetFilter) && (!onlyHave || x.qty > 0 || busy.has(x.id))
+      && q.every(w => (tidy(x.name) + ' ' + tidy(x.spec)).toLowerCase().includes(w)));
+    if (!shown.length) { $('main').innerHTML = '<p class="empty">' + (onlyHave ? '該当するものは倉庫にありません' : '該当する品目がありません') + '</p>'; return; }
+    const groups = [];
+    const at = {};
+    for (const x of shown) { const k = x.sheet + '|' + x.name; if (!(k in at)) { at[k] = groups.length; groups.push({ name: tidy(x.name), list: [] }); } groups[at[k]].list.push(x); }
+    $('main').innerHTML = groups.map(g => '<section class="tag"><h2>' + esc(g.name) + '</h2>' + g.list.map(x =>
+      '<div class="row"><div><span class="spec">' + esc(tidy(x.spec)) + '</span>' + (x.updatedBy && x.updatedBy !== 'エクセルから移行' ? '<span class="who">' + esc(x.updatedBy) + '・' + esc(when(x.updatedAt)) + '</span>' : '') + '</div>' +
+      '<button class="b m" type="button" data-id="' + esc(x.id) + '" data-d="-1" aria-label="' + esc(tidy(x.name) + ' ' + tidy(x.spec)) + 'を1つ減らす"' + (x.qty <= 0 || busy.has(x.id) ? ' disabled' : '') + '>−</button>' +
+      '<div class="qty' + (x.qty <= 0 ? ' z' : '') + '">' + esc(x.qty) + '</div>' +
+      '<button class="b p" type="button" data-id="' + esc(x.id) + '" data-d="1" aria-label="' + esc(tidy(x.name) + ' ' + tidy(x.spec)) + 'を1つ増やす"' + (busy.has(x.id) ? ' disabled' : '') + '>＋</button></div>').join('') + '</section>').join('');
+  }
+
+  function when(iso) {
+    if (!iso) return '';
+    const d = new Date(iso);
+    return (d.getMonth() + 1) + '/' + d.getDate() + ' ' + d.getHours() + ':' + String(d.getMinutes()).padStart(2, '0');
+  }
+
+  async function renderLog() {
+    $('main').innerHTML = '<p class="msg">読み込み中…</p>';
+    try {
+      const j = await api({ action: 'history', limit: 50 });
+      $('main').innerHTML = j.rows.length ? '<div class="log">' + j.rows.map(r =>
+        '<div><span class="t">' + esc(when(r.at)) + '　' + esc(r.who) + '</span><br>' + esc(tidy(r.name)) + ' ' + esc(tidy(r.spec)) +
+        '　<span class="d ' + (r.delta < 0 ? 'm' : 'p') + '">' + (r.delta > 0 ? '＋' : '−') + esc(Math.abs(r.delta)) + '</span>　' + esc(r.before) + ' → ' + esc(r.after) + '</div>').join('') + '</div>'
+        : '<p class="empty">まだ記録はありません</p>';
+    } catch (e) { $('main').innerHTML = '<p class="msg">' + esc(errText(e)) + '</p>'; }
+  }
+
+  function render() { view === 'list' ? (chips(), renderList()) : ($('chips').innerHTML = '', renderLog()); }
+
+  function toast(text, undo) {
+    $('toastText').textContent = text;
+    lastUndo = undo || null;
+    $('undo').hidden = !undo;
+    $('toast').classList.add('on');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => $('toast').classList.remove('on'), 6000);
+  }
+
+  async function change(id, d, isUndo) {
+    const x = items.find(i => i.id === id);
+    if (!x || busy.has(id) || x.qty + d < 0) return;
+    busy.add(id); x.qty += d; renderList();
+    try {
+      const j = await api({ action: 'change', id, delta: d });
+      Object.assign(x, j.item);
+      const what = tidy(x.name) + ' ' + tidy(x.spec);
+      toast(isUndo ? '取り消しました（' + what + '：' + x.qty + '）' : what + 'を' + (d < 0 ? '1つ減らしました' : '1つ増やしました') + '（残り ' + x.qty + '）', isUndo ? null : () => change(id, -d, true));
+    } catch (e) {
+      x.qty -= d; toast(errText(e));
+    } finally { busy.delete(id); renderList(); }
+  }
+
+  $('main').addEventListener('click', e => { const b = e.target.closest('button[data-id]'); if (b) change(b.dataset.id, Number(b.dataset.d)); });
+  $('chips').addEventListener('click', e => { const b = e.target.closest('.chip'); if (b) { sheetFilter = b.dataset.s; chips(); renderList(); } });
+  $('q').addEventListener('input', () => view === 'list' && renderList());
+  $('have').addEventListener('click', () => { onlyHave = !onlyHave; $('have').setAttribute('aria-pressed', onlyHave); renderList(); });
+  $('undo').addEventListener('click', () => { const u = lastUndo; $('toast').classList.remove('on'); if (u) u(); });
+  $('tabList').addEventListener('click', () => { view = 'list'; $('tabList').setAttribute('aria-selected', true); $('tabLog').setAttribute('aria-selected', false); render(); });
+  $('tabLog').addEventListener('click', () => { view = 'log'; $('tabLog').setAttribute('aria-selected', true); $('tabList').setAttribute('aria-selected', false); render(); });
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && token) load(); });
+
+  async function load() {
+    try {
+      const j = await api({ action: 'list' });
+      items = j.items.sort((a, b) => a.order - b.order);
+      $('me').textContent = j.me + ' さんとして記録します';
+      render();
+    } catch (e) { $('main').innerHTML = '<p class="msg">' + esc(errText(e)) + '</p>'; }
+  }
+
+  window.addEventListener('load', async () => {
+    try {
+      await woff.init({ woffId: CONFIG.woffId });
+      if (!woff.isInClient() && !woff.isLoggedIn()) { woff.login(); return; }
+      token = woff.getAccessToken();
+      load();
+    } catch (e) {
+      $('main').innerHTML = '<p class="msg">ラインワークスのアプリから開いてください。<br>（' + esc(e.message || e) + '）</p>';
+      $('me').textContent = '';
+    }
+  });
+}
+</script>
+</body>
+</html>
