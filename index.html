@@ -49,8 +49,8 @@ main{padding:6px 12px}
 .qty.down .n{animation:numDown .42s var(--spring)}
 .qty.up{animation:flashP .6s ease-out}
 .qty.down{animation:flashM .6s ease-out}
-@keyframes numUp{from{transform:translateY(70%) scale(.7);opacity:0}to{transform:none;opacity:1}}
-@keyframes numDown{from{transform:translateY(-70%) scale(.7);opacity:0}to{transform:none;opacity:1}}
+@keyframes numUp{from{transform:translateY(45%) scale(.7);opacity:0}to{transform:none;opacity:1}}
+@keyframes numDown{from{transform:translateY(-45%) scale(.7);opacity:0}to{transform:none;opacity:1}}
 @keyframes flashP{from{background:var(--plus-soft)}to{background:transparent}}
 @keyframes flashM{from{background:var(--minus-soft)}to{background:transparent}}
 .enter{animation:enter .32s var(--ease) backwards}
@@ -82,6 +82,25 @@ main{padding:6px 12px}
 .sheet.on{animation:fadeIn .2s ease-out}
 @keyframes sheetUp{from{transform:translateY(40%);opacity:.4}to{transform:none;opacity:1}}
 @keyframes fadeIn{from{background:#16202c00}}
+/* ---- 確定前の数と、確定を聞く札 ---- */
+.qty{position:relative;overflow:visible}
+.qty.pend{background:var(--blue-soft);box-shadow:inset 0 0 0 1.5px var(--blue);color:var(--blue)}
+.qty .pd{position:absolute;top:-8px;right:-6px;min-width:22px;height:18px;padding:0 5px;border-radius:9px;font-size:11px;line-height:18px;font-weight:700;color:#fff;background:var(--plus);animation:pop .3s var(--spring)}
+.qty .pd.m{background:var(--minus)}
+@keyframes pop{from{transform:scale(.3)}to{transform:none}}
+.confirm{position:fixed;z-index:31;left:10px;right:10px;bottom:calc(10px + env(safe-area-inset-bottom));max-width:560px;margin:0 auto;background:#fff;border:1.5px solid var(--blue);border-radius:14px;padding:12px 14px;box-shadow:0 10px 30px #16202c40;transform:translateY(170%);transition:transform .35s var(--spring)}
+.confirm.on{transform:none}
+.cft{font-weight:700;font-size:16px;margin-bottom:6px}
+.cfl div{display:flex;justify-content:space-between;gap:10px;font-size:14px;padding:3px 0;border-top:1px dashed var(--line)}
+.cfl div:first-child{border-top:0}
+.cfl .w{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cfl .v{flex:none;font-variant-numeric:tabular-nums}
+.cfl .d.p{color:var(--plus)}.cfl .d.m{color:var(--minus)}
+.cfl .more{color:var(--muted);justify-content:flex-start}
+.confirm .acts{margin-top:10px}
+body.pending{padding-bottom:calc(220px + env(safe-area-inset-bottom))}
+.log .rev{float:right;margin:-2px 0 0 8px;border:1px solid var(--line);background:#fff;color:var(--blue);border-radius:8px;padding:4px 10px;font:inherit;font-size:13px;font-weight:700}
+.log .rev.armed{background:var(--minus-soft);border-color:#e8b4ae;color:var(--minus)}
 .empty,.msg{text-align:center;color:var(--muted);padding:40px 16px}
 .toast{position:fixed;z-index:30;left:12px;right:12px;bottom:calc(12px + env(safe-area-inset-bottom));background:#16202c;color:#fff;border-radius:12px;padding:12px 14px;display:flex;gap:10px;align-items:center;transform:translateY(160%);transition:transform .35s var(--spring,ease);overflow:hidden;box-shadow:0 8px 24px #16202c40}
 .toast.on{transform:none}
@@ -141,6 +160,7 @@ main{padding:6px 12px}
 <div class="chips" id="chips"></div>
 <main id="main" aria-busy="true"><div class="sk"><i></i><i style="width:70%"></i><i style="width:55%"></i></div><div class="sk"><i></i><i style="width:62%"></i><i style="width:48%"></i></div><div class="sk"><i></i><i style="width:66%"></i></div></main>
 <div class="toast" id="toast" role="status"><svg class="ic" viewBox="0 0 26 26" aria-hidden="true"><circle cx="13" cy="13" r="11"/><path id="toastMark" d="M8 13.5l3.2 3.2L18.5 9.5"/></svg><span id="toastText"></span><button id="undo" type="button">取り消し</button><i class="bar"></i></div>
+<div class="confirm" id="confirm" role="alertdialog" aria-labelledby="cfTitle"><div class="cft" id="cfTitle">この変更を確定しますか？</div><div class="cfl" id="cfList"></div><div class="acts"><button type="button" id="cfCancel">取り消す</button><button type="button" class="ok" id="cfOk">確定する</button></div></div>
 <div class="sheet" id="sheet" aria-hidden="true">
   <form class="panel" id="form" autocomplete="off">
     <h3 id="formTitle">新しい資材を足す</h3>
@@ -211,7 +231,7 @@ main{padding:6px 12px}
 
   function renderList() {
     const q = tidy($('q').value).toLowerCase().split(' ').filter(Boolean);
-    const shown = items.filter(x => (!sheetFilter || x.sheet === sheetFilter) && (!onlyHave || x.qty > 0 || busy.has(x.id))
+    const shown = items.filter(x => (!sheetFilter || x.sheet === sheetFilter) && (!onlyHave || x.qty > 0 || busy.has(x.id) || pending.has(x.id))
       && q.every(w => (tidy(x.name) + ' ' + tidy(x.spec)).toLowerCase().includes(w)));
     const addBtn = '<button class="addbtn" type="button" id="addBtn">＋ 新しい資材を足す</button>';
     if (!shown.length) { $('main').innerHTML = '<p class="empty">' + (onlyHave ? '該当するものは倉庫にありません' : '該当する品目がありません') + '</p>' + addBtn; return; }
@@ -223,8 +243,8 @@ main{padding:6px 12px}
     $('main').removeAttribute('aria-busy');
     $('main').innerHTML = groups.map((g, gi) => '<section class="tag' + (anim && gi < 8 ? ' enter" style="animation-delay:' + gi * 40 + 'ms' : '') + '"><h2>' + esc(g.name) + '</h2>' + g.list.map(x =>
       '<div class="row"><button class="ed" type="button" data-edit="' + esc(x.id) + '" aria-label="' + esc(tidy(x.name) + ' ' + tidy(x.spec)) + 'の名前を直す・消す"><span class="spec">' + esc(tidy(x.spec) || '（規格なし）') + '</span><span class="pen">✎</span>' + (x.updatedBy && x.updatedBy !== 'エクセルから移行' ? '<span class="who">' + esc(x.updatedBy) + '・' + esc(when(x.updatedAt)) + '</span>' : '') + '</button>' +
-      '<button class="b m" type="button" data-id="' + esc(x.id) + '" data-d="-1" aria-label="' + esc(tidy(x.name) + ' ' + tidy(x.spec)) + 'を1つ減らす"' + (x.qty <= 0 || busy.has(x.id) ? ' disabled' : '') + '>−</button>' +
-      '<div class="qty' + (x.qty <= 0 ? ' z' : '') + '" data-q="' + esc(x.id) + '"><span class="n">' + esc(x.qty) + '</span></div>' +
+      '<button class="b m" type="button" data-id="' + esc(x.id) + '" data-d="-1" aria-label="' + esc(tidy(x.name) + ' ' + tidy(x.spec)) + 'を1つ減らす"' + (shownQty(x) <= 0 || busy.has(x.id) ? ' disabled' : '') + '>−</button>' +
+      '<div class="qty' + (shownQty(x) <= 0 ? ' z' : '') + (pending.has(x.id) ? ' pend' : '') + '" data-q="' + esc(x.id) + '"><span class="n">' + esc(shownQty(x)) + '</span>' + (pending.has(x.id) ? '<span class="pd ' + (pending.get(x.id) > 0 ? 'p' : 'm') + '">' + signed(pending.get(x.id)) + '</span>' : '') + '</div>' +
       '<button class="b p" type="button" data-id="' + esc(x.id) + '" data-d="1" aria-label="' + esc(tidy(x.name) + ' ' + tidy(x.spec)) + 'を1つ増やす"' + (busy.has(x.id) ? ' disabled' : '') + '>＋</button></div>').join('') + '</section>').join('') + addBtn;
   }
 
@@ -235,12 +255,13 @@ main{padding:6px 12px}
   }
 
   async function renderLog() {
-    $('main').innerHTML = '<p class="msg">' + SPIN + '読み込み中…</p>';
+    logArmed = null; $('main').innerHTML = '<p class="msg">' + SPIN + '読み込み中…</p>';
     try {
       const j = await api({ action: 'history', limit: 50 });
       const line = r => {
         const what = esc(tidy(r.name)) + ' ' + esc(tidy(r.spec));
-        if (r.op === 'change') return what + '　<span class="d ' + (r.delta < 0 ? 'm' : 'p') + '">' + (r.delta > 0 ? '＋' : '−') + esc(Math.abs(r.delta)) + '</span>　' + esc(r.before) + ' → ' + esc(r.after);
+        if (r.op === 'change') return what + '　<span class="d ' + (r.delta < 0 ? 'm' : 'p') + '">' + (r.delta > 0 ? '＋' : '−') + esc(Math.abs(r.delta)) + '</span>　' + esc(r.before) + ' → ' + esc(r.after) +
+          (items.some(i => i.id === r.id) && r.delta ? '<button class="rev" type="button" data-rev="' + esc(r.id) + '" data-d="' + (-r.delta) + '" data-w="' + esc(tidy(r.name) + ' ' + tidy(r.spec)) + '">戻す</button>' : '');
         if (r.op === '追加') return '<b>追加</b>　' + what + '（数 ' + esc(r.after) + '）';
         if (r.op === '変更') return '<b>名前を直した</b>　' + esc(tidy(r.before)) + ' → ' + esc(tidy(r.after));
         if (r.op === '削除') return '<b>削除</b>　' + what + '（' + esc(tidy(r.before)) + '）';
@@ -278,28 +299,111 @@ main{padding:6px 12px}
     q.classList.remove('up', 'down'); void q.offsetWidth; q.classList.add(d > 0 ? 'up' : 'down');
   }
 
-  async function change(id, d, isUndo) {
+  // ---- ＋－は、まとめて押せる。手を止めて少したつと「確定する？取り消す？」を聞く ----
+  // 確定するまで表には送らない。確定した分は「記録」に残り、あとから「最近の記録」の「戻す」で元に戻せる
+  const IDLE_MS = 2500, MAX_STEP = 50;
+  const pending = new Map();   // id → まだ確定していない増減
+  let idleTimer = null, confirming = false;
+  const shownQty = x => x.qty + (pending.get(x.id) || 0);
+  const what = x => tidy(x.name) + ' ' + tidy(x.spec);
+  const signed = d => (d > 0 ? '＋' : '−') + Math.abs(d);
+
+  function tap(id, d) {
     const x = items.find(i => i.id === id);
-    if (!x || busy.has(id) || x.qty + d < 0) return;
-    busy.add(id); x.qty += d; renderList(); bump(id, d);
+    if (!x || confirming || busy.has(id)) return;
+    const p = (pending.get(id) || 0) + d;
+    if (x.qty + p < 0 || Math.abs(p) > MAX_STEP) { if (navigator.vibrate) navigator.vibrate([20, 40, 20]); return; }
+    if (p === 0) pending.delete(id); else pending.set(id, p);
+    hideToast(); hideConfirm();
+    paintRow(x); bump(id, d);
     if (navigator.vibrate) navigator.vibrate(10);
-    try {
-      const j = await api({ action: 'change', id, delta: d });
-      Object.assign(x, j.item);
-      const what = tidy(x.name) + ' ' + tidy(x.spec);
-      toast(isUndo ? '取り消しました（' + what + '：' + x.qty + '）' : what + 'を' + (d < 0 ? '1つ減らしました' : '1つ増やしました') + '（残り ' + x.qty + '）', isUndo ? null : () => change(id, -d, true));
-    } catch (e) {
-      x.qty -= d; toast(errText(e), null, true);
-      busy.delete(id); renderList(); bump(id, -d); return;
-    } finally { busy.delete(id); }
-    // 返事が来たら、ボタンを押せる状態に戻す（数字の動きは消さない）
-    const row = document.querySelector('.qty[data-q="' + CSS.escape(id) + '"]');
-    if (row) { row.parentElement.querySelectorAll('button[data-id]').forEach(b => { b.disabled = b.dataset.d === '-1' ? x.qty <= 0 : false; }); const n = row.querySelector('.n'); if (n) n.textContent = x.qty; row.classList.toggle('z', x.qty <= 0);
-      const ed = row.parentElement.querySelector('.ed');
-      if (ed && x.updatedBy) { let w = ed.querySelector('.who'); if (!w) { w = document.createElement('span'); w.className = 'who'; ed.appendChild(w); } w.textContent = x.updatedBy + '・' + when(x.updatedAt); } }
-    else renderList();
+    clearTimeout(idleTimer);
+    if (pending.size) idleTimer = setTimeout(showConfirm, IDLE_MS);
   }
 
+  // 1行だけ描き直す（数字の動きを消さないため）
+  function paintRow(x) {
+    const q = document.querySelector('.qty[data-q="' + CSS.escape(x.id) + '"]');
+    if (!q) { renderList(); return; }
+    const p = pending.get(x.id) || 0, n = shownQty(x);
+    q.querySelector('.n').textContent = n;
+    q.classList.toggle('z', n <= 0); q.classList.toggle('pend', !!p);
+    let badge = q.querySelector('.pd');
+    if (p) { if (!badge) { badge = document.createElement('span'); badge.className = 'pd'; q.appendChild(badge); } badge.textContent = signed(p); badge.className = 'pd ' + (p > 0 ? 'p' : 'm'); }
+    else if (badge) badge.remove();
+    q.parentElement.querySelectorAll('button[data-id]').forEach(b => { b.disabled = busy.has(x.id) || (b.dataset.d === '-1' && n <= 0); });
+    const ed = q.parentElement.querySelector('.ed');
+    if (ed && x.updatedBy && x.updatedBy !== 'エクセルから移行') { let w = ed.querySelector('.who'); if (!w) { w = document.createElement('span'); w.className = 'who'; ed.appendChild(w); } w.textContent = x.updatedBy + '・' + when(x.updatedAt); }
+  }
+
+  function showConfirm() {
+    if (!pending.size) return;
+    const list = [...pending].map(([id, d]) => ({ x: items.find(i => i.id === id), d })).filter(v => v.x);
+    $('cfList').innerHTML = list.slice(0, 4).map(v => '<div><span class="w">' + esc(what(v.x)) + '</span><span class="v">' + esc(v.x.qty) + ' → <b>' + esc(v.x.qty + v.d) + '</b><span class="d ' + (v.d > 0 ? 'p' : 'm') + '">（' + signed(v.d) + '）</span></span></div>').join('') +
+      (list.length > 4 ? '<div class="more">ほか ' + (list.length - 4) + ' 件</div>' : '');
+    $('cfTitle').textContent = list.length > 1 ? list.length + ' 件の変更を確定しますか？' : 'この変更を確定しますか？';
+    $('confirm').classList.add('on'); document.body.classList.add('pending');
+    if (navigator.vibrate) navigator.vibrate(15);
+  }
+  function hideConfirm() { $('confirm').classList.remove('on'); document.body.classList.remove('pending'); }
+
+  // 取り消す：表には何も送っていないので、画面の数を元に戻すだけ
+  $('cfCancel').addEventListener('click', () => {
+    if (confirming) return;
+    const ids = [...pending.keys()]; const back = new Map(pending);
+    pending.clear(); clearTimeout(idleTimer); hideConfirm();
+    ids.forEach(id => { const x = items.find(i => i.id === id); if (x) { paintRow(x); bump(id, -back.get(id)); } });
+    if (onlyHave) renderList();
+    toast('取り消しました（数は変えていません）');
+  });
+
+  // 確定する：1品ずつ表に送る。だれが・いつ・前と後の数が「記録」に残る
+  $('cfOk').addEventListener('click', async () => {
+    if (confirming || !pending.size) return;
+    const list = [...pending].map(([id, d]) => ({ id, d }));
+    confirming = true; busyBtn($('cfOk'), true); $('cfCancel').disabled = true;
+    const done = await send(list);
+    pending.clear(); confirming = false; busyBtn($('cfOk'), false); $('cfCancel').disabled = false; hideConfirm();
+    renderList();
+    if (done.failed.length) toast(done.failed.length + ' 件が確定できませんでした（' + errText(done.error) + '）。数は表のままです', null, true);
+    else toast(done.ok.length > 1 ? done.ok.length + ' 件を確定しました' : '確定しました（' + what(done.ok[0].x) + '：' + done.ok[0].x.qty + '）',
+      () => undoSent(done.ok));
+  });
+
+  async function send(list) {
+    const ok = [], failed = []; let error = null;
+    for (const v of list) {
+      const x = items.find(i => i.id === v.id); if (!x) continue;
+      busy.add(v.id);
+      try { const j = await api({ action: 'change', id: v.id, delta: v.d }); Object.assign(x, j.item); ok.push({ x, d: v.d }); }
+      catch (e) { failed.push(v); error = e; }
+      finally { busy.delete(v.id); }
+    }
+    return { ok, failed, error };
+  }
+
+  // 確定した直後の「取り消し」：逆の数を送る（これも記録に残る）
+  async function undoSent(okList) {
+    const done = await send(okList.map(v => ({ id: v.x.id, d: -v.d })));
+    renderList();
+    okList.forEach(v => bump(v.x.id, -v.d));
+    if (done.failed.length) toast('元に戻せなかったものがあります（' + errText(done.error) + '）', null, true);
+    else toast('元に戻しました');
+  }
+
+  // 「最近の記録」から戻す：その時の増減の逆を送る。押し間違い防止に2回押し
+  let logArmed = null;
+  $('main').addEventListener('click', async e => {
+    const b = e.target.closest('button[data-rev]'); if (!b) return;
+    if (logArmed !== b) { if (logArmed) logArmed.textContent = '戻す'; logArmed = b; b.textContent = 'もう一度押すと戻す'; b.classList.add('armed'); return; }
+    logArmed = null; busyBtn(b, true);
+    try {
+      const j = await api({ action: 'change', id: b.dataset.rev, delta: Number(b.dataset.d) });
+      const x = items.find(i => i.id === b.dataset.rev); if (x) Object.assign(x, j.item);
+      toast('元に戻しました（' + b.dataset.w + '：' + j.item.qty + '）');
+      renderLog();
+    } catch (err) { busyBtn(b, false, '戻す'); toast(errText(err), null, true); }
+  });
   // 押した所から波が広がる
   document.addEventListener('pointerdown', e => {
     const b = e.target.closest('.b,.chip,.addbtn,.acts button,.tabs button,.tools button'); if (!b || b.disabled) return;
@@ -377,7 +481,7 @@ main{padding:6px 12px}
   });
 
   $('main').addEventListener('click', e => {
-    const b = e.target.closest('button[data-id]'); if (b) { change(b.dataset.id, Number(b.dataset.d)); return; }
+    const b = e.target.closest('button[data-id]'); if (b) { tap(b.dataset.id, Number(b.dataset.d)); return; }
     const ed = e.target.closest('button[data-edit]'); if (ed) { openForm(items.find(i => i.id === ed.dataset.edit)); return; }
     if (e.target.closest('#addBtn')) openForm(null);
   });
@@ -471,7 +575,7 @@ main{padding:6px 12px}
   $('undo').addEventListener('click', () => { const u = lastUndo; $('toast').classList.remove('on'); if (u) u(); });
   $('tabList').addEventListener('click', () => { view = 'list'; animateNext = true; $('tabList').setAttribute('aria-selected', true); $('tabLog').setAttribute('aria-selected', false); render(); });
   $('tabLog').addEventListener('click', () => { view = 'log'; $('tabLog').setAttribute('aria-selected', true); $('tabList').setAttribute('aria-selected', false); render(); });
-  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && token && !editing && !sortDraft) load(); });
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && token && !editing && !sortDraft && !pending.size && !confirming) load(); });
 
   async function load() {
     try {
