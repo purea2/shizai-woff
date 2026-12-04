@@ -52,11 +52,6 @@ main{padding:6px 12px}
 .d.m{color:var(--minus);font-weight:700}.d.p{color:var(--plus);font-weight:700}
 .ed{all:unset;cursor:pointer;display:block;min-height:36px;-webkit-tap-highlight-color:transparent}
 .ed .pen{font-size:12px;color:var(--blue);margin-left:6px}
-.help{background:var(--card);border:1px solid var(--line);border-radius:12px;margin:10px 0;font-size:14px}
-.help summary{padding:10px 12px;font-weight:700;color:var(--blue);cursor:pointer}
-.help ol{margin:0;padding:0 14px 12px 32px}
-.help li{margin:4px 0}
-.help p{margin:0;padding:0 14px 12px;color:var(--muted);font-size:13px}
 .addbtn{display:block;width:100%;margin:14px 0 4px;padding:13px;border:1px dashed var(--blue);border-radius:12px;background:var(--card);color:var(--blue);font:inherit;font-size:16px;font-weight:700}
 .sheet{position:fixed;inset:0;z-index:20;background:#16202c88;display:none;align-items:flex-end;justify-content:center}
 .sheet.on{display:flex}
@@ -135,13 +130,6 @@ main{padding:6px 12px}
   const ERR = { not_signed_in: 'ラインワークスから開いてください', not_member: 'ラインワークスのログインが切れました。開き直してください', other_company: 'この会社の人だけが使えます', below_zero: '0より少なくはできません', no_item: 'その品目が見つかりません（だれかが消したかもしれません）', bad_delta: '数の指定が正しくありません',
     duplicate: '同じ種類・品名・規格のものが、もうあります', need_name: '種類と品名を入れてください', too_long: '文字が長すぎます', bad_qty: '数は0〜9999で入れてください' };
   const label = s => tidy(s).replace(/^資材管理表\s*/, '').replace(/^[（(]|[）)]$/g, '') || tidy(s);
-  const HELP = '<details class="help" id="help"' + (localStorage.getItem('helpSeen') ? '' : ' open') + '><summary>使い方</summary><ol>' +
-    '<li>持っていった時は <b>−</b>、余りを持って帰ってきた時は <b>＋</b></li>' +
-    '<li>押し間違えたら、下に出る「取り消し」</li>' +
-    '<li>上の欄で品名・規格を探せます（例：エルボ 25）。「あるものだけ」を外すと、0のものも出ます</li>' +
-    '<li>新しい資材は、一番下の「＋ 新しい資材を足す」から</li>' +
-    '<li>品名・規格を押すと、名前の直し・削除ができます</li></ol>' +
-    '<p>だれが・いつ・何を変えたかは、自動で記録に残ります。倉庫にあるのは現場の余りです。0になるほど良い。</p></details>';
   const errText = e => ERR[e.message] || ('うまくいきませんでした（' + e.message + '）');
 
   function chips() {
@@ -156,11 +144,11 @@ main{padding:6px 12px}
     const shown = items.filter(x => (!sheetFilter || x.sheet === sheetFilter) && (!onlyHave || x.qty > 0 || busy.has(x.id))
       && q.every(w => (tidy(x.name) + ' ' + tidy(x.spec)).toLowerCase().includes(w)));
     const addBtn = '<button class="addbtn" type="button" id="addBtn">＋ 新しい資材を足す</button>';
-    if (!shown.length) { $('main').innerHTML = HELP + '<p class="empty">' + (onlyHave ? '該当するものは倉庫にありません' : '該当する品目がありません') + '</p>' + addBtn; return; }
+    if (!shown.length) { $('main').innerHTML = '<p class="empty">' + (onlyHave ? '該当するものは倉庫にありません' : '該当する品目がありません') + '</p>' + addBtn; return; }
     const groups = [];
     const at = {};
     for (const x of shown) { const k = x.sheet + '|' + x.name; if (!(k in at)) { at[k] = groups.length; groups.push({ name: tidy(x.name), list: [] }); } groups[at[k]].list.push(x); }
-    $('main').innerHTML = HELP + groups.map(g => '<section class="tag"><h2>' + esc(g.name) + '</h2>' + g.list.map(x =>
+    $('main').innerHTML = groups.map(g => '<section class="tag"><h2>' + esc(g.name) + '</h2>' + g.list.map(x =>
       '<div class="row"><button class="ed" type="button" data-edit="' + esc(x.id) + '" aria-label="' + esc(tidy(x.name) + ' ' + tidy(x.spec)) + 'の名前を直す・消す"><span class="spec">' + esc(tidy(x.spec) || '（規格なし）') + '</span><span class="pen">✎</span>' + (x.updatedBy && x.updatedBy !== 'エクセルから移行' ? '<span class="who">' + esc(x.updatedBy) + '・' + esc(when(x.updatedAt)) + '</span>' : '') + '</button>' +
       '<button class="b m" type="button" data-id="' + esc(x.id) + '" data-d="-1" aria-label="' + esc(tidy(x.name) + ' ' + tidy(x.spec)) + 'を1つ減らす"' + (x.qty <= 0 || busy.has(x.id) ? ' disabled' : '') + '>−</button>' +
       '<div class="qty' + (x.qty <= 0 ? ' z' : '') + '">' + esc(x.qty) + '</div>' +
@@ -288,7 +276,6 @@ main{padding:6px 12px}
     const ed = e.target.closest('button[data-edit]'); if (ed) { openForm(items.find(i => i.id === ed.dataset.edit)); return; }
     if (e.target.closest('#addBtn')) openForm(null);
   });
-  $('main').addEventListener('toggle', e => { if (e.target.id === 'help' && !e.target.open) localStorage.setItem('helpSeen', '1'); }, true);
   $('chips').addEventListener('click', e => { const b = e.target.closest('.chip'); if (b) { sheetFilter = b.dataset.s; chips(); renderList(); } });
   $('q').addEventListener('input', () => view === 'list' && renderList());
   $('have').addEventListener('click', () => { onlyHave = !onlyHave; $('have').setAttribute('aria-pressed', onlyHave); renderList(); });
