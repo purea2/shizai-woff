@@ -50,6 +50,27 @@ main{padding:6px 12px}
 .log div:first-child{border-top:0}
 .log .t{color:var(--muted);font-size:12px}
 .d.m{color:var(--minus);font-weight:700}.d.p{color:var(--plus);font-weight:700}
+.ed{all:unset;cursor:pointer;display:block;min-height:36px;-webkit-tap-highlight-color:transparent}
+.ed .pen{font-size:12px;color:var(--blue);margin-left:6px}
+.help{background:var(--card);border:1px solid var(--line);border-radius:12px;margin:10px 0;font-size:14px}
+.help summary{padding:10px 12px;font-weight:700;color:var(--blue);cursor:pointer}
+.help ol{margin:0;padding:0 14px 12px 32px}
+.help li{margin:4px 0}
+.help p{margin:0;padding:0 14px 12px;color:var(--muted);font-size:13px}
+.addbtn{display:block;width:100%;margin:14px 0 4px;padding:13px;border:1px dashed var(--blue);border-radius:12px;background:var(--card);color:var(--blue);font:inherit;font-size:16px;font-weight:700}
+.sheet{position:fixed;inset:0;z-index:20;background:#16202c88;display:none;align-items:flex-end;justify-content:center}
+.sheet.on{display:flex}
+.panel{background:var(--card);width:100%;max-width:560px;border-radius:16px 16px 0 0;padding:16px 16px calc(16px + env(safe-area-inset-bottom));max-height:92vh;overflow:auto}
+.panel h3{margin:0 0 10px;font-size:17px}
+.panel label{display:block;font-size:13px;color:var(--muted);margin:10px 0 4px}
+.panel input,.panel select{width:100%;font:inherit;font-size:16px;border:1px solid var(--line);border-radius:10px;padding:10px 12px;background:#fff;color:var(--ink)}
+.panel .note{font-size:12px;color:var(--muted);margin-top:4px}
+.panel .err{color:var(--minus);font-size:14px;min-height:20px;margin-top:8px}
+.acts{display:flex;gap:8px;margin-top:12px}
+.acts button{flex:1;padding:12px;border-radius:10px;font:inherit;font-size:16px;font-weight:700;border:1px solid var(--line);background:#fff;color:var(--ink)}
+.acts .ok{background:var(--blue);border-color:var(--blue);color:#fff}
+.acts .del{flex:none;color:var(--minus);border-color:#e8b4ae;background:var(--minus-soft)}
+.acts button:disabled{opacity:.5}
 @media (prefers-reduced-motion:reduce){.toast{transition:none}}
 </style>
 </head>
@@ -69,6 +90,30 @@ main{padding:6px 12px}
 <div class="chips" id="chips"></div>
 <main id="main"><p class="msg">読み込み中…</p></main>
 <div class="toast" id="toast" role="status"><span id="toastText"></span><button id="undo" type="button">取り消し</button></div>
+<div class="sheet" id="sheet" aria-hidden="true">
+  <form class="panel" id="form" autocomplete="off">
+    <h3 id="formTitle">新しい資材を足す</h3>
+    <label for="fSheet">種類</label>
+    <select id="fSheet"></select>
+    <input id="fSheetNew" placeholder="新しい種類の名前（例：塩ビ継手）" hidden>
+    <label for="fName">品名</label>
+    <input id="fName" list="names" placeholder="例：エルボ（白）" required>
+    <datalist id="names"></datalist>
+    <label for="fSpec">規格・サイズ</label>
+    <input id="fSpec" placeholder="例：25A">
+    <div id="qtyBox">
+      <label for="fQty">今ある数</label>
+      <input id="fQty" type="number" inputmode="numeric" min="0" max="9999" value="0">
+    </div>
+    <div class="note" id="fNote"></div>
+    <div class="err" id="fErr" role="alert"></div>
+    <div class="acts">
+      <button type="button" class="del" id="fDel" hidden>削除</button>
+      <button type="button" id="fCancel">やめる</button>
+      <button type="submit" class="ok" id="fOk">足す</button>
+    </div>
+  </form>
+</div>
 
 <script charset="utf-8" src="https://static.worksmobile.net/static/wm/woff/edge/3.7.4/sdk.js"></script>
 <script src="config.js"></script>
@@ -87,12 +132,21 @@ main{padding:6px 12px}
     return j;
   }
 
-  const ERR = { not_signed_in: 'ラインワークスから開いてください', not_member: 'ラインワークスのログインが切れました。開き直してください', other_company: 'この会社の人だけが使えます', below_zero: '0より少なくはできません', no_item: 'その品目が見つかりません', bad_delta: '数の指定が正しくありません' };
+  const ERR = { not_signed_in: 'ラインワークスから開いてください', not_member: 'ラインワークスのログインが切れました。開き直してください', other_company: 'この会社の人だけが使えます', below_zero: '0より少なくはできません', no_item: 'その品目が見つかりません（だれかが消したかもしれません）', bad_delta: '数の指定が正しくありません',
+    duplicate: '同じ種類・品名・規格のものが、もうあります', need_name: '種類と品名を入れてください', too_long: '文字が長すぎます', bad_qty: '数は0〜9999で入れてください' };
+  const label = s => tidy(s).replace(/^資材管理表\s*/, '').replace(/^[（(]|[）)]$/g, '') || tidy(s);
+  const HELP = '<details class="help" id="help"' + (localStorage.getItem('helpSeen') ? '' : ' open') + '><summary>使い方</summary><ol>' +
+    '<li>持っていった時は <b>−</b>、余りを持って帰ってきた時は <b>＋</b></li>' +
+    '<li>押し間違えたら、下に出る「取り消し」</li>' +
+    '<li>上の欄で品名・規格を探せます（例：エルボ 25）。「あるものだけ」を外すと、0のものも出ます</li>' +
+    '<li>新しい資材は、一番下の「＋ 新しい資材を足す」から</li>' +
+    '<li>品名・規格を押すと、名前の直し・削除ができます</li></ol>' +
+    '<p>だれが・いつ・何を変えたかは、自動で記録に残ります。倉庫にあるのは現場の余りです。0になるほど良い。</p></details>';
   const errText = e => ERR[e.message] || ('うまくいきませんでした（' + e.message + '）');
 
   function chips() {
     const sheets = [...new Set(items.map(x => x.sheet))];
-    const label = s => tidy(s).replace(/^資材管理表\s*/, '').replace(/^[（(]|[）)]$/g, '') || s;
+    if (sheetFilter && !sheets.includes(sheetFilter)) sheetFilter = '';
     $('chips').innerHTML = ['<button class="chip" type="button" data-s="" aria-pressed="' + (sheetFilter === '') + '">すべて</button>']
       .concat(sheets.map(s => '<button class="chip" type="button" data-s="' + esc(s) + '" aria-pressed="' + (sheetFilter === s) + '">' + esc(label(s)) + '</button>')).join('');
   }
@@ -101,15 +155,16 @@ main{padding:6px 12px}
     const q = tidy($('q').value).toLowerCase().split(' ').filter(Boolean);
     const shown = items.filter(x => (!sheetFilter || x.sheet === sheetFilter) && (!onlyHave || x.qty > 0 || busy.has(x.id))
       && q.every(w => (tidy(x.name) + ' ' + tidy(x.spec)).toLowerCase().includes(w)));
-    if (!shown.length) { $('main').innerHTML = '<p class="empty">' + (onlyHave ? '該当するものは倉庫にありません' : '該当する品目がありません') + '</p>'; return; }
+    const addBtn = '<button class="addbtn" type="button" id="addBtn">＋ 新しい資材を足す</button>';
+    if (!shown.length) { $('main').innerHTML = HELP + '<p class="empty">' + (onlyHave ? '該当するものは倉庫にありません' : '該当する品目がありません') + '</p>' + addBtn; return; }
     const groups = [];
     const at = {};
     for (const x of shown) { const k = x.sheet + '|' + x.name; if (!(k in at)) { at[k] = groups.length; groups.push({ name: tidy(x.name), list: [] }); } groups[at[k]].list.push(x); }
-    $('main').innerHTML = groups.map(g => '<section class="tag"><h2>' + esc(g.name) + '</h2>' + g.list.map(x =>
-      '<div class="row"><div><span class="spec">' + esc(tidy(x.spec)) + '</span>' + (x.updatedBy && x.updatedBy !== 'エクセルから移行' ? '<span class="who">' + esc(x.updatedBy) + '・' + esc(when(x.updatedAt)) + '</span>' : '') + '</div>' +
+    $('main').innerHTML = HELP + groups.map(g => '<section class="tag"><h2>' + esc(g.name) + '</h2>' + g.list.map(x =>
+      '<div class="row"><button class="ed" type="button" data-edit="' + esc(x.id) + '" aria-label="' + esc(tidy(x.name) + ' ' + tidy(x.spec)) + 'の名前を直す・消す"><span class="spec">' + esc(tidy(x.spec) || '（規格なし）') + '</span><span class="pen">✎</span>' + (x.updatedBy && x.updatedBy !== 'エクセルから移行' ? '<span class="who">' + esc(x.updatedBy) + '・' + esc(when(x.updatedAt)) + '</span>' : '') + '</button>' +
       '<button class="b m" type="button" data-id="' + esc(x.id) + '" data-d="-1" aria-label="' + esc(tidy(x.name) + ' ' + tidy(x.spec)) + 'を1つ減らす"' + (x.qty <= 0 || busy.has(x.id) ? ' disabled' : '') + '>−</button>' +
       '<div class="qty' + (x.qty <= 0 ? ' z' : '') + '">' + esc(x.qty) + '</div>' +
-      '<button class="b p" type="button" data-id="' + esc(x.id) + '" data-d="1" aria-label="' + esc(tidy(x.name) + ' ' + tidy(x.spec)) + 'を1つ増やす"' + (busy.has(x.id) ? ' disabled' : '') + '>＋</button></div>').join('') + '</section>').join('');
+      '<button class="b p" type="button" data-id="' + esc(x.id) + '" data-d="1" aria-label="' + esc(tidy(x.name) + ' ' + tidy(x.spec)) + 'を1つ増やす"' + (busy.has(x.id) ? ' disabled' : '') + '>＋</button></div>').join('') + '</section>').join('') + addBtn;
   }
 
   function when(iso) {
@@ -122,9 +177,16 @@ main{padding:6px 12px}
     $('main').innerHTML = '<p class="msg">読み込み中…</p>';
     try {
       const j = await api({ action: 'history', limit: 50 });
+      const line = r => {
+        const what = esc(tidy(r.name)) + ' ' + esc(tidy(r.spec));
+        if (r.op === 'change') return what + '　<span class="d ' + (r.delta < 0 ? 'm' : 'p') + '">' + (r.delta > 0 ? '＋' : '−') + esc(Math.abs(r.delta)) + '</span>　' + esc(r.before) + ' → ' + esc(r.after);
+        if (r.op === '追加') return '<b>追加</b>　' + what + '（数 ' + esc(r.after) + '）';
+        if (r.op === '変更') return '<b>名前を直した</b>　' + esc(tidy(r.before)) + ' → ' + esc(tidy(r.after));
+        if (r.op === '削除') return '<b>削除</b>　' + what + '（' + esc(tidy(r.before)) + '）';
+        return what + '　' + esc(r.op);
+      };
       $('main').innerHTML = j.rows.length ? '<div class="log">' + j.rows.map(r =>
-        '<div><span class="t">' + esc(when(r.at)) + '　' + esc(r.who) + '</span><br>' + esc(tidy(r.name)) + ' ' + esc(tidy(r.spec)) +
-        '　<span class="d ' + (r.delta < 0 ? 'm' : 'p') + '">' + (r.delta > 0 ? '＋' : '−') + esc(Math.abs(r.delta)) + '</span>　' + esc(r.before) + ' → ' + esc(r.after) + '</div>').join('') + '</div>'
+        '<div><span class="t">' + esc(when(r.at)) + '　' + esc(r.who) + '</span><br>' + line(r) + '</div>').join('') + '</div>'
         : '<p class="empty">まだ記録はありません</p>';
     } catch (e) { $('main').innerHTML = '<p class="msg">' + esc(errText(e)) + '</p>'; }
   }
@@ -154,14 +216,86 @@ main{padding:6px 12px}
     } finally { busy.delete(id); renderList(); }
   }
 
-  $('main').addEventListener('click', e => { const b = e.target.closest('button[data-id]'); if (b) change(b.dataset.id, Number(b.dataset.d)); });
+  // ---- 品目を足す・直す・消す（だれでも。記録に残る） ----
+  const NEW = '__new__';
+  let editing = null, delArmed = false;
+  function fillSheets(selected) {
+    const sheets = [...new Set(items.map(x => x.sheet))];
+    $('fSheet').innerHTML = sheets.map(s => '<option value="' + esc(s) + '"' + (s === selected ? ' selected' : '') + '>' + esc(label(s)) + '</option>').join('') +
+      '<option value="' + NEW + '">＋ 新しい種類…</option>';
+    $('fSheetNew').hidden = $('fSheet').value !== NEW;
+    fillNames();
+  }
+  function fillNames() {
+    const s = $('fSheet').value;
+    $('names').innerHTML = [...new Set(items.filter(x => x.sheet === s).map(x => tidy(x.name)))].map(n => '<option value="' + esc(n) + '">').join('');
+  }
+  function openForm(item) {
+    editing = item || null; delArmed = false;
+    $('formTitle').textContent = item ? '名前を直す・消す' : '新しい資材を足す';
+    $('fOk').textContent = item ? '直す' : '足す';
+    $('fDel').hidden = !item; $('fDel').textContent = '削除';
+    $('qtyBox').hidden = !!item;
+    $('fNote').textContent = item ? '数は、一覧の＋－で変えてください。直した・消したことは記録に残ります。' : '足したことは記録に残ります。';
+    fillSheets(item ? item.sheet : (sheetFilter || (items[0] && items[0].sheet)));
+    $('fSheetNew').value = ''; $('fName').value = item ? tidy(item.name) : ''; $('fSpec').value = item ? tidy(item.spec) : ''; $('fQty').value = 0;
+    $('fErr').textContent = '';
+    $('sheet').classList.add('on'); $('sheet').setAttribute('aria-hidden', 'false');
+    setTimeout(() => (item ? $('fSpec') : $('fName')).focus(), 50);
+  }
+  function closeForm() { $('sheet').classList.remove('on'); $('sheet').setAttribute('aria-hidden', 'true'); editing = null; }
+  function sortItems() { items.sort((a, b) => a.order - b.order); }
+
+  $('fSheet').addEventListener('change', () => { $('fSheetNew').hidden = $('fSheet').value !== NEW; if (!$('fSheetNew').hidden) $('fSheetNew').focus(); fillNames(); });
+  $('fCancel').addEventListener('click', closeForm);
+  $('sheet').addEventListener('click', e => { if (e.target === $('sheet')) closeForm(); });
+  $('form').addEventListener('submit', async e => {
+    e.preventDefault();
+    const sheetVal = $('fSheet').value === NEW ? tidy($('fSheetNew').value) : $('fSheet').value;
+    const body = { sheet: sheetVal, name: tidy($('fName').value), spec: tidy($('fSpec').value) };
+    if (!body.sheet || !body.name) { $('fErr').textContent = ERR.need_name; return; }
+    $('fOk').disabled = true; $('fErr').textContent = '';
+    try {
+      if (editing) {
+        const j = await api(Object.assign({ action: 'edit', id: editing.id }, body));
+        Object.assign(items.find(i => i.id === editing.id), j.item);
+        toast('直しました（' + body.name + ' ' + body.spec + '）');
+      } else {
+        const j = await api(Object.assign({ action: 'add', qty: Math.max(0, Math.floor(Number($('fQty').value) || 0)) }, body));
+        items.push(j.item); sortItems();
+        if (j.item.qty <= 0 && onlyHave) { onlyHave = false; $('have').setAttribute('aria-pressed', false); }
+        toast('足しました（' + body.name + ' ' + body.spec + '）');
+      }
+      closeForm(); render();
+    } catch (err) { $('fErr').textContent = errText(err); }
+    finally { $('fOk').disabled = false; }
+  });
+  $('fDel').addEventListener('click', async () => {
+    if (!editing) return;
+    if (!delArmed) { delArmed = true; $('fDel').textContent = 'もう一度押すと削除'; return; }
+    $('fDel').disabled = true;
+    try {
+      await api({ action: 'remove', id: editing.id });
+      const what = tidy(editing.name) + ' ' + tidy(editing.spec);
+      items = items.filter(i => i.id !== editing.id);
+      closeForm(); render(); toast('削除しました（' + what + '）');
+    } catch (err) { $('fErr').textContent = errText(err); }
+    finally { $('fDel').disabled = false; }
+  });
+
+  $('main').addEventListener('click', e => {
+    const b = e.target.closest('button[data-id]'); if (b) { change(b.dataset.id, Number(b.dataset.d)); return; }
+    const ed = e.target.closest('button[data-edit]'); if (ed) { openForm(items.find(i => i.id === ed.dataset.edit)); return; }
+    if (e.target.closest('#addBtn')) openForm(null);
+  });
+  $('main').addEventListener('toggle', e => { if (e.target.id === 'help' && !e.target.open) localStorage.setItem('helpSeen', '1'); }, true);
   $('chips').addEventListener('click', e => { const b = e.target.closest('.chip'); if (b) { sheetFilter = b.dataset.s; chips(); renderList(); } });
   $('q').addEventListener('input', () => view === 'list' && renderList());
   $('have').addEventListener('click', () => { onlyHave = !onlyHave; $('have').setAttribute('aria-pressed', onlyHave); renderList(); });
   $('undo').addEventListener('click', () => { const u = lastUndo; $('toast').classList.remove('on'); if (u) u(); });
   $('tabList').addEventListener('click', () => { view = 'list'; $('tabList').setAttribute('aria-selected', true); $('tabLog').setAttribute('aria-selected', false); render(); });
   $('tabLog').addEventListener('click', () => { view = 'log'; $('tabLog').setAttribute('aria-selected', true); $('tabList').setAttribute('aria-selected', false); render(); });
-  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && token) load(); });
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && token && !editing) load(); });
 
   async function load() {
     try {
