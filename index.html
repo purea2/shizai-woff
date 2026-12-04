@@ -67,13 +67,16 @@ main{padding:6px 12px}
 .acts .del{flex:none;color:var(--minus);border-color:#e8b4ae;background:var(--minus-soft)}
 .acts button:disabled{opacity:.5}
 .chip.sort{color:var(--blue);border-style:dashed}
-.srow{display:flex;align-items:center;gap:8px;padding:6px 0;border-top:1px solid var(--line)}
-.srow:first-child{border-top:0}
+#sortList{margin-top:10px}
+.srow{display:flex;align-items:center;gap:10px;height:50px;padding:0 6px 0 10px;margin-bottom:6px;border:1px solid var(--line);border-radius:10px;background:#fff;position:relative;
+  touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;cursor:grab}
 .srow .n{flex:1;font-size:16px}
 .srow .no{color:var(--muted);font-size:13px;width:1.6em;text-align:right}
-.srow button{flex:none;width:48px;height:44px;border:1px solid var(--line);border-radius:10px;background:#fff;color:var(--blue);font-size:20px;font-weight:700}
-.srow button:disabled{opacity:.3}
-.srow.moved{background:#eef4fb;border-radius:8px}
+.srow .grip{flex:none;font-size:22px;color:var(--muted);padding:0 8px;line-height:1}
+.srow.moved{background:#eef4fb;border-color:#b9d0ea}
+.srow.shift{transition:transform .15s}
+.srow.drag{z-index:2;background:#eef4fb;border-color:var(--blue);box-shadow:0 8px 20px #16202c33;cursor:grabbing}
+.srow:focus-visible{outline:2px solid var(--blue);outline-offset:1px}
 @media (prefers-reduced-motion:reduce){.toast{transition:none}}
 </style>
 </head>
@@ -118,9 +121,9 @@ main{padding:6px 12px}
   </form>
 </div>
 <div class="sheet" id="sortSheet" aria-hidden="true">
-  <div class="panel" role="dialog" aria-labelledby="sortTitle">
+  <div class="panel" id="sortPanel" role="dialog" aria-labelledby="sortTitle">
     <h3 id="sortTitle">種類の並びを変える</h3>
-    <div class="note">↑↓で動かして「この順にする」。みんなの画面の並びが変わり、記録に残ります。</div>
+    <div class="note">動かしたい種類を指でつかんで、上下にスライド。終わったら「この順にする」。みんなの画面の並びが変わり、記録に残ります。</div>
     <div id="sortList"></div>
     <div class="err" id="sErr" role="alert"></div>
     <div class="acts">
@@ -300,25 +303,70 @@ main{padding:6px 12px}
   });
   // ---- 種類の並べ替え（だれでも。記録に残る） ----
   let sortDraft = null, sortFrom = null, sortMoved = '';
-  function renderSort() {
-    $('sortList').innerHTML = sortDraft.map((s, i) => '<div class="srow' + (s === sortMoved ? ' moved' : '') + '"><span class="no">' + (i + 1) + '</span><span class="n">' + esc(label(s)) + '</span>' +
-      '<button type="button" data-mv="-1" data-i="' + i + '" aria-label="' + esc(label(s)) + 'を上へ"' + (i === 0 ? ' disabled' : '') + '>↑</button>' +
-      '<button type="button" data-mv="1" data-i="' + i + '" aria-label="' + esc(label(s)) + 'を下へ"' + (i === sortDraft.length - 1 ? ' disabled' : '') + '>↓</button></div>').join('');
+  function renderSort(focusIdx) {
+    $('sortList').innerHTML = sortDraft.map((s, i) => '<div class="srow' + (s === sortMoved ? ' moved' : '') + '" tabindex="0" role="listitem" aria-label="' + (i + 1) + '番目 ' + esc(label(s)) + '（上下の矢印キーでも動かせます）">' +
+      '<span class="no">' + (i + 1) + '</span><span class="n">' + esc(label(s)) + '</span><span class="grip" aria-hidden="true">≡</span></div>').join('');
+    if (focusIdx !== undefined) { const r = $('sortList').children[focusIdx]; if (r) r.focus(); }
   }
+  function moveDraft(from, to) {
+    if (to < 0 || to >= sortDraft.length || from === to) return;
+    const [s] = sortDraft.splice(from, 1); sortDraft.splice(to, 0, s); sortMoved = s;
+  }
+  // 指（またはマウス）でつかんで上下にスライド。端に来たら一覧が自動で流れる
+  let drag = null;
+  function dragMove() {
+    const d = drag, panel = $('sortPanel');
+    const dy = d.y - d.startY + (panel.scrollTop - d.scroll0);
+    d.row.style.transform = 'translateY(' + dy + 'px)';
+    d.to = Math.max(0, Math.min(d.rows.length - 1, Math.round((d.tops[d.i] + dy - d.tops[0]) / d.step)));
+    d.rows.forEach((r, k) => {
+      if (r === d.row) return;
+      const off = (d.i < d.to && k > d.i && k <= d.to) ? -d.step : (d.to < d.i && k >= d.to && k < d.i) ? d.step : 0;
+      r.style.transform = off ? 'translateY(' + off + 'px)' : '';
+    });
+  }
+  function dragTick() {
+    if (!drag) return;
+    const panel = $('sortPanel'), pr = panel.getBoundingClientRect(), edge = 56;
+    let v = 0;
+    if (drag.y < pr.top + edge) v = -Math.ceil((pr.top + edge - drag.y) / 6);
+    else if (drag.y > pr.bottom - edge) v = Math.ceil((drag.y - (pr.bottom - edge)) / 6);
+    if (v) { const before = panel.scrollTop; panel.scrollTop += v; if (panel.scrollTop !== before) dragMove(); }
+    requestAnimationFrame(dragTick);
+  }
+  $('sortList').addEventListener('pointerdown', e => {
+    const row = e.target.closest('.srow'); if (!row || drag || (e.pointerType === 'mouse' && e.button !== 0)) return;
+    e.preventDefault();
+    const rows = [...$('sortList').children], tops = rows.map(r => r.offsetTop);
+    drag = { row, rows, tops, i: rows.indexOf(row), to: rows.indexOf(row), startY: e.clientY, y: e.clientY, id: e.pointerId,
+             step: rows.length > 1 ? (tops[tops.length - 1] - tops[0]) / (rows.length - 1) : 1, scroll0: $('sortPanel').scrollTop };
+    try { row.setPointerCapture(e.pointerId); } catch (_) {}
+    row.classList.add('drag'); rows.forEach(r => { if (r !== row) r.classList.add('shift'); });
+    if (navigator.vibrate) navigator.vibrate(8);
+    requestAnimationFrame(dragTick);
+  });
+  $('sortList').addEventListener('pointermove', e => { if (drag && e.pointerId === drag.id) { drag.y = e.clientY; dragMove(); } });
+  function dragEnd(e, ok) {
+    if (!drag || e.pointerId !== drag.id) return;
+    const d = drag; drag = null;
+    if (ok) moveDraft(d.i, d.to);
+    renderSort();
+  }
+  $('sortList').addEventListener('pointerup', e => dragEnd(e, true));
+  $('sortList').addEventListener('pointercancel', e => dragEnd(e, false));
+  $('sortList').addEventListener('keydown', e => {
+    const row = e.target.closest('.srow'); if (!row || (e.key !== 'ArrowUp' && e.key !== 'ArrowDown')) return;
+    e.preventDefault();
+    const i = [...$('sortList').children].indexOf(row), j = i + (e.key === 'ArrowUp' ? -1 : 1);
+    if (j < 0 || j >= sortDraft.length) return;
+    moveDraft(i, j); renderSort(j);
+  });
   function openSort() {
     sortFrom = [...new Set(items.map(x => x.sheet))]; sortDraft = sortFrom.slice(); sortMoved = '';
     $('sErr').textContent = ''; renderSort();
     $('sortSheet').classList.add('on'); $('sortSheet').setAttribute('aria-hidden', 'false');
   }
   function closeSort() { $('sortSheet').classList.remove('on'); $('sortSheet').setAttribute('aria-hidden', 'true'); sortDraft = null; }
-  $('sortList').addEventListener('click', e => {
-    const b = e.target.closest('button[data-mv]'); if (!b) return;
-    const i = Number(b.dataset.i), j = i + Number(b.dataset.mv);
-    if (j < 0 || j >= sortDraft.length) return;
-    [sortDraft[i], sortDraft[j]] = [sortDraft[j], sortDraft[i]]; sortMoved = sortDraft[j];
-    renderSort();
-    const f = $('sortList').querySelector('button[data-i="' + j + '"][data-mv="' + b.dataset.mv + '"]:not(:disabled)'); if (f) f.focus();
-  });
   $('sCancel').addEventListener('click', closeSort);
   $('sortSheet').addEventListener('click', e => { if (e.target === $('sortSheet')) closeSort(); });
   $('sOk').addEventListener('click', async () => {
