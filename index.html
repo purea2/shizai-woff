@@ -66,6 +66,14 @@ main{padding:6px 12px}
 .acts .ok{background:var(--blue);border-color:var(--blue);color:#fff}
 .acts .del{flex:none;color:var(--minus);border-color:#e8b4ae;background:var(--minus-soft)}
 .acts button:disabled{opacity:.5}
+.chip.sort{color:var(--blue);border-style:dashed}
+.srow{display:flex;align-items:center;gap:8px;padding:6px 0;border-top:1px solid var(--line)}
+.srow:first-child{border-top:0}
+.srow .n{flex:1;font-size:16px}
+.srow .no{color:var(--muted);font-size:13px;width:1.6em;text-align:right}
+.srow button{flex:none;width:48px;height:44px;border:1px solid var(--line);border-radius:10px;background:#fff;color:var(--blue);font-size:20px;font-weight:700}
+.srow button:disabled{opacity:.3}
+.srow.moved{background:#eef4fb;border-radius:8px}
 @media (prefers-reduced-motion:reduce){.toast{transition:none}}
 </style>
 </head>
@@ -109,6 +117,18 @@ main{padding:6px 12px}
     </div>
   </form>
 </div>
+<div class="sheet" id="sortSheet" aria-hidden="true">
+  <div class="panel" role="dialog" aria-labelledby="sortTitle">
+    <h3 id="sortTitle">種類の並びを変える</h3>
+    <div class="note">↑↓で動かして「この順にする」。みんなの画面の並びが変わり、記録に残ります。</div>
+    <div id="sortList"></div>
+    <div class="err" id="sErr" role="alert"></div>
+    <div class="acts">
+      <button type="button" id="sCancel">やめる</button>
+      <button type="button" class="ok" id="sOk">この順にする</button>
+    </div>
+  </div>
+</div>
 
 <script charset="utf-8" src="https://static.worksmobile.net/static/wm/woff/edge/3.7.4/sdk.js"></script>
 <script src="config.js"></script>
@@ -136,7 +156,8 @@ main{padding:6px 12px}
     const sheets = [...new Set(items.map(x => x.sheet))];
     if (sheetFilter && !sheets.includes(sheetFilter)) sheetFilter = '';
     $('chips').innerHTML = ['<button class="chip" type="button" data-s="" aria-pressed="' + (sheetFilter === '') + '">すべて</button>']
-      .concat(sheets.map(s => '<button class="chip" type="button" data-s="' + esc(s) + '" aria-pressed="' + (sheetFilter === s) + '">' + esc(label(s)) + '</button>')).join('');
+      .concat(sheets.map(s => '<button class="chip" type="button" data-s="' + esc(s) + '" aria-pressed="' + (sheetFilter === s) + '">' + esc(label(s)) + '</button>'))
+      .concat(sheets.length > 1 ? ['<button class="chip sort" type="button" id="sortBtn">⇅ 並べ替え</button>'] : []).join('');
   }
 
   function renderList() {
@@ -171,6 +192,7 @@ main{padding:6px 12px}
         if (r.op === '追加') return '<b>追加</b>　' + what + '（数 ' + esc(r.after) + '）';
         if (r.op === '変更') return '<b>名前を直した</b>　' + esc(tidy(r.before)) + ' → ' + esc(tidy(r.after));
         if (r.op === '削除') return '<b>削除</b>　' + what + '（' + esc(tidy(r.before)) + '）';
+        if (r.op === '並べ替え') return '<b>種類の並びを変えた</b><br>' + esc(r.after);
         return what + '　' + esc(r.op);
       };
       $('main').innerHTML = j.rows.length ? '<div class="log">' + j.rows.map(r =>
@@ -276,13 +298,52 @@ main{padding:6px 12px}
     const ed = e.target.closest('button[data-edit]'); if (ed) { openForm(items.find(i => i.id === ed.dataset.edit)); return; }
     if (e.target.closest('#addBtn')) openForm(null);
   });
-  $('chips').addEventListener('click', e => { const b = e.target.closest('.chip'); if (b) { sheetFilter = b.dataset.s; chips(); renderList(); } });
+  // ---- 種類の並べ替え（だれでも。記録に残る） ----
+  let sortDraft = null, sortFrom = null, sortMoved = '';
+  function renderSort() {
+    $('sortList').innerHTML = sortDraft.map((s, i) => '<div class="srow' + (s === sortMoved ? ' moved' : '') + '"><span class="no">' + (i + 1) + '</span><span class="n">' + esc(label(s)) + '</span>' +
+      '<button type="button" data-mv="-1" data-i="' + i + '" aria-label="' + esc(label(s)) + 'を上へ"' + (i === 0 ? ' disabled' : '') + '>↑</button>' +
+      '<button type="button" data-mv="1" data-i="' + i + '" aria-label="' + esc(label(s)) + 'を下へ"' + (i === sortDraft.length - 1 ? ' disabled' : '') + '>↓</button></div>').join('');
+  }
+  function openSort() {
+    sortFrom = [...new Set(items.map(x => x.sheet))]; sortDraft = sortFrom.slice(); sortMoved = '';
+    $('sErr').textContent = ''; renderSort();
+    $('sortSheet').classList.add('on'); $('sortSheet').setAttribute('aria-hidden', 'false');
+  }
+  function closeSort() { $('sortSheet').classList.remove('on'); $('sortSheet').setAttribute('aria-hidden', 'true'); sortDraft = null; }
+  $('sortList').addEventListener('click', e => {
+    const b = e.target.closest('button[data-mv]'); if (!b) return;
+    const i = Number(b.dataset.i), j = i + Number(b.dataset.mv);
+    if (j < 0 || j >= sortDraft.length) return;
+    [sortDraft[i], sortDraft[j]] = [sortDraft[j], sortDraft[i]]; sortMoved = sortDraft[j];
+    renderSort();
+    const f = $('sortList').querySelector('button[data-i="' + j + '"][data-mv="' + b.dataset.mv + '"]:not(:disabled)'); if (f) f.focus();
+  });
+  $('sCancel').addEventListener('click', closeSort);
+  $('sortSheet').addEventListener('click', e => { if (e.target === $('sortSheet')) closeSort(); });
+  $('sOk').addEventListener('click', async () => {
+    if (sortDraft.join('\n') === sortFrom.join('\n')) { closeSort(); return; }
+    $('sOk').disabled = true; $('sErr').textContent = '';
+    try {
+      const j = await api({ action: 'reorder', sheets: sortDraft });
+      items.forEach(x => { if (j.orders && j.orders[x.id] !== undefined) x.order = j.orders[x.id]; });
+      sortItems(); closeSort(); render(); toast('種類の並びを変えました');
+    } catch (err) {
+      if (err.message === 'changed') { $('sErr').textContent = 'だれかが種類を変えたので、読み直しました。もう一度並べてください'; await load(); openSort(); }
+      else $('sErr').textContent = errText(err);
+    } finally { $('sOk').disabled = false; }
+  });
+
+  $('chips').addEventListener('click', e => {
+    if (e.target.closest('#sortBtn')) { openSort(); return; }
+    const b = e.target.closest('.chip'); if (b) { sheetFilter = b.dataset.s; chips(); renderList(); }
+  });
   $('q').addEventListener('input', () => view === 'list' && renderList());
   $('have').addEventListener('click', () => { onlyHave = !onlyHave; $('have').setAttribute('aria-pressed', onlyHave); renderList(); });
   $('undo').addEventListener('click', () => { const u = lastUndo; $('toast').classList.remove('on'); if (u) u(); });
   $('tabList').addEventListener('click', () => { view = 'list'; $('tabList').setAttribute('aria-selected', true); $('tabLog').setAttribute('aria-selected', false); render(); });
   $('tabLog').addEventListener('click', () => { view = 'log'; $('tabLog').setAttribute('aria-selected', true); $('tabList').setAttribute('aria-selected', false); render(); });
-  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && token && !editing) load(); });
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && token && !editing && !sortDraft) load(); });
 
   async function load() {
     try {
