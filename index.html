@@ -215,15 +215,11 @@ body.pending{padding-bottom:calc(220px + env(safe-area-inset-bottom))}
   const SPIN = '<span class="spin" aria-hidden="true"></span>';
   const busy = new Set();
 
-  async function api(body,quiet=false) {
-    const audible=!quiet&&!['list','history'].includes(body.action);
-    try{
+  async function api(body) {
     const res = await fetch(CONFIG.gasUrl, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(Object.assign({ token }, body)) });
     const j = await res.json();
-    if (!j.ok) throw new Error(j.error || 'error');
-    if(audible)window.StockSnd?.result(true);
+    if (res.ok===false || !j.ok) throw new Error(j.error || 'error');
     return j;
-    }catch(e){if(audible)window.StockSnd?.result(false);throw e}
   }
 
   const ERR = { not_signed_in: 'ラインワークスから開いてください', not_member: 'ラインワークスのログインが切れました。開き直してください', other_company: 'この会社の人だけが使えます', below_zero: '0より少なくはできません', no_item: 'その品目が見つかりません（だれかが消したかもしれません）', bad_delta: '数の指定が正しくありません',
@@ -231,7 +227,10 @@ body.pending{padding-bottom:calc(220px + env(safe-area-inset-bottom))}
   const label = s => tidy(s).replace(/^資材管理表\s*/, '').replace(/^[（(]|[）)]$/g, '') || tidy(s);
   const errText = e => ERR[e.message] || ('うまくいきませんでした（' + e.message + '）');
 
+  const cue = name => window.StockSnd?.play?.(name);
+  const beginCue = () => window.StockSnd?.begin?.() ?? (()=>{});
   const tools=mountStockTools({
+    cue, beginCue,
     field:false, $, esc, tidy, toast, hideToast, openForm, label, errText,
     items:()=>items, view:()=>view, sheet:()=>sheetFilter, newType:()=>NEW, support:api,
     place:()=>'小田原営業所　倉庫',
@@ -347,10 +346,10 @@ body.pending{padding-bottom:calc(220px + env(safe-area-inset-bottom))}
     const x = items.find(i => i.id === id);
     if (!x || confirming || busy.has(id)) return;
     const p = (pending.get(id) || 0) + d;
-    if (x.qty + p < 0 || Math.abs(p) > MAX_STEP) { if (navigator.vibrate) navigator.vibrate([20, 40, 20]); return; }
+    if (x.qty + p < 0 || Math.abs(p) > MAX_STEP) { cue('error'); if (navigator.vibrate) navigator.vibrate([20, 40, 20]); return; }
     if (p === 0) pending.delete(id); else pending.set(id, p);
     hideToast(); hideConfirm();
-    paintRow(x); bump(id, d);
+    paintRow(x); bump(id, d); cue('count');
     if (navigator.vibrate) navigator.vibrate(10);
     clearTimeout(idleTimer);
     if (pending.size) idleTimer = setTimeout(showConfirm, IDLE_MS);
@@ -389,7 +388,7 @@ body.pending{padding-bottom:calc(220px + env(safe-area-inset-bottom))}
     pending.clear(); clearTimeout(idleTimer); hideConfirm();
     ids.forEach(id => { const x = items.find(i => i.id === id); if (x) { paintRow(x); bump(id, -back.get(id)); } });
     if (onlyHave) renderList();
-    toast('取り消しました（数は変えていません）');
+    cue('back'); toast('取り消しました（数は変えていません）');
   });
 
   // 確定する：1品ずつ表に送る。だれが・いつ・前と後の数が「記録」に残る
@@ -397,7 +396,9 @@ body.pending{padding-bottom:calc(220px + env(safe-area-inset-bottom))}
     if (confirming || !pending.size) return;
     const list = [...pending].map(([id, d]) => ({ id, d }));
     confirming = true; busyBtn($('cfOk'), true); $('cfCancel').disabled = true;
+    const finishSound=beginCue();
     const done = await send(list);
+    finishSound(done.failed.length || done.ok.length!==list.length ? 'error' : 'saved');
     pending.clear(); confirming = false; busyBtn($('cfOk'), false); $('cfCancel').disabled = false; hideConfirm();
     renderList();
     if (done.failed.length) toast(done.failed.length + ' 件が確定できませんでした（' + errText(done.error) + '）。数は表のままです', null, true);
@@ -410,18 +411,20 @@ body.pending{padding-bottom:calc(220px + env(safe-area-inset-bottom))}
     for (const v of list) {
       const x = items.find(i => i.id === v.id); if (!x) continue;
       busy.add(v.id);
-      try { const j = await api({ action: 'change', id: v.id, delta: v.d },true); Object.assign(x, j.item); ok.push({ x, d: v.d }); }
+      try { const j = await api({ action: 'change', id: v.id, delta: v.d }); Object.assign(x, j.item); ok.push({ x, d: v.d }); }
       catch (e) { failed.push(v); error = e; }
       finally { busy.delete(v.id); }
     }
-    window.StockSnd?.result(!failed.length&&!!ok.length);
+
     return { ok, failed, error };
   }
 
   // 確定した直後の「取り消し」：逆の数を送る（これも記録に残る）
   async function undoSent(okList) {
+    const finishSound=beginCue();
     const done = await send(okList.map(v => ({ id: v.x.id, d: -v.d })));
     renderList();
+    finishSound(done.failed.length || done.ok.length!==okList.length ? 'error' : 'undone');
     okList.forEach(v => bump(v.x.id, -v.d));
     if (done.failed.length) toast('元に戻せなかったものがあります（' + errText(done.error) + '）', null, true);
     else toast('元に戻しました');
@@ -431,14 +434,15 @@ body.pending{padding-bottom:calc(220px + env(safe-area-inset-bottom))}
   let logArmed = null;
   $('main').addEventListener('click', async e => {
     const b = e.target.closest('button[data-rev]'); if (!b) return;
-    if (logArmed !== b) { if (logArmed) logArmed.textContent = '戻す'; logArmed = b; b.textContent = 'もう一度押すと戻す'; b.classList.add('armed'); return; }
+    if (logArmed !== b) { if (logArmed) logArmed.textContent = '戻す'; logArmed = b; b.textContent = 'もう一度押すと戻す'; b.classList.add('armed'); cue('confirm'); return; }
     logArmed = null; busyBtn(b, true);
+    const finishSound=beginCue();
     try {
       const j = await api({ action: 'change', id: b.dataset.rev, delta: Number(b.dataset.d) });
       const x = items.find(i => i.id === b.dataset.rev); if (x) Object.assign(x, j.item);
-      toast('元に戻しました（' + b.dataset.w + '：' + j.item.qty + '）');
+      finishSound('undone'); toast('元に戻しました（' + b.dataset.w + '：' + j.item.qty + '）');
       renderLog();
-    } catch (err) { busyBtn(b, false, '戻す'); toast(errText(err), null, true); }
+    } catch (err) { finishSound('error'); busyBtn(b, false, '戻す'); toast(errText(err), null, true); }
   });
   // 押した所から波が広がる
   document.addEventListener('pointerdown', e => {
@@ -474,23 +478,24 @@ body.pending{padding-bottom:calc(220px + env(safe-area-inset-bottom))}
     $('fSheetNew').value = ''; $('fName').value = item ? tidy(item.name) : ''; $('fSpec').value = item ? tidy(item.spec) : ''; $('fQty').value = 0;
     for(const id of ['fSpec','fQty'])$(id).dispatchEvent(new Event('input'));
     $('fErr').textContent = '';
-    hideToast(); $('sheet').classList.add('on'); $('sheet').setAttribute('aria-hidden', 'false');
+    hideToast(); $('sheet').classList.add('on'); $('sheet').setAttribute('aria-hidden', 'false'); cue('open');
     setTimeout(() => (item ? $('fSpec') : $('fName')).focus(), 50);
   }
   function closeForm() { $('sheet').classList.remove('on'); $('sheet').setAttribute('aria-hidden', 'true'); editing = null; }
   function sortItems() { items.sort((a, b) => a.order - b.order); }
 
   $('fSheet').addEventListener('change', () => { $('fSheetNew').hidden = $('fSheet').value !== NEW; if (!$('fSheetNew').hidden) $('fSheetNew').focus(); fillNames(); });
-  $('fCancel').addEventListener('click', closeForm);
-  $('sheet').addEventListener('click', e => { if (!$('fCancel').disabled && e.target === $('sheet')) closeForm(); });
+  $('fCancel').addEventListener('click', ()=>{closeForm();cue('back')});
+  $('sheet').addEventListener('click', e => { if (!$('fCancel').disabled && e.target === $('sheet')) { closeForm(); cue('back'); } });
   $('form').addEventListener('submit', async e => {
     e.preventDefault();
     if(delArmed || $('fOk').disabled || $('fDel').disabled) return;
     const sheetVal = $('fSheet').value === NEW ? tidy($('fSheetNew').value) : $('fSheet').value;
     const body = { sheet: sheetVal, name: tidy($('fName').value), spec: tidy($('fSpec').value) };
     if(!body.sheet && !editing && $('fSheet').value===NEW)body.sheet=body.name;
-    if (!body.sheet || !body.name) { $('fErr').textContent = ERR.need_name; return; }
-    if(!tools.valid(body,editing))return;
+    if (!body.sheet || !body.name) { cue('error'); $('fErr').textContent = ERR.need_name; return; }
+    if(!tools.valid(body,editing)){cue('error');return;}
+    const finishSound=beginCue();
     $('fCancel').disabled=true;busyBtn($('fOk'), true); $('fErr').textContent = '';
     try {
       if (editing) {
@@ -504,21 +509,22 @@ body.pending{padding-bottom:calc(220px + env(safe-area-inset-bottom))}
         toast('足しました（' + body.name + ' ' + body.spec + '）');
       }
       if(!editing){sheetFilter=body.sheet;$('q').value=''}
-      closeForm(); render();
-    } catch (err) { $('fErr').textContent = errText(err); }
+      finishSound(editing?'changed':'saved'); closeForm(); render();
+    } catch (err) { finishSound('error'); $('fErr').textContent = errText(err); }
     finally { $('fCancel').disabled=false;busyBtn($('fOk'), false); }
   });
   $('fDel').addEventListener('click', async () => {
     if (!editing || $('fOk').disabled || $('fDel').disabled) return;
-    if (!delArmed) {delArmed=true;$('fOk').hidden=true;$('fNote').textContent=what(editing)+'　残り '+editing.qty+' 個の行を削除します。記録は残ります。';$('fDel').textContent='削除を確定';return}
+    if (!delArmed) {delArmed=true;cue('confirm');$('fOk').hidden=true;$('fNote').textContent=what(editing)+'　残り '+editing.qty+' 個の行を削除します。記録は残ります。';$('fDel').textContent='削除を確定';return}
+    const finishSound=beginCue();
     $('fCancel').disabled=true;
     $('fDel').disabled = true;
     try {
       await api({ action: 'remove', id: editing.id });
       const what = tidy(editing.name) + ' ' + tidy(editing.spec);
       items = items.filter(i => i.id !== editing.id);
-      closeForm(); render(); toast('削除しました（' + what + '）');
-    } catch (err) { $('fErr').textContent = errText(err); }
+      finishSound('changed'); closeForm(); render(); toast('削除しました（' + what + '）');
+    } catch (err) { finishSound('error'); $('fErr').textContent = errText(err); }
     finally { $('fCancel').disabled=false;$('fDel').disabled = false; }
   });
 
@@ -536,7 +542,7 @@ body.pending{padding-bottom:calc(220px + env(safe-area-inset-bottom))}
   }
   function moveDraft(from, to) {
     if (to < 0 || to >= sortDraft.length || from === to) return;
-    const [s] = sortDraft.splice(from, 1); sortDraft.splice(to, 0, s); sortMoved = s;
+    const [s] = sortDraft.splice(from, 1); sortDraft.splice(to, 0, s); sortMoved = s; cue('select');
   }
   // 指（またはマウス）でつかんで上下にスライド。端に来たら一覧が自動で流れる
   let drag = null;
@@ -590,19 +596,22 @@ body.pending{padding-bottom:calc(220px + env(safe-area-inset-bottom))}
   function openSort() {
     sortFrom = [...new Set(items.map(x => x.sheet))]; sortDraft = sortFrom.slice(); sortMoved = '';
     $('sErr').textContent = ''; renderSort();
+    if(!$('sortSheet').classList.contains('on'))cue('open');
     hideToast(); $('sortSheet').classList.add('on'); $('sortSheet').setAttribute('aria-hidden', 'false');
   }
   function closeSort() { $('sortSheet').classList.remove('on'); $('sortSheet').setAttribute('aria-hidden', 'true'); sortDraft = null; }
-  $('sCancel').addEventListener('click', closeSort);
-  $('sortSheet').addEventListener('click', e => { if (e.target === $('sortSheet')) closeSort(); });
+  $('sCancel').addEventListener('click', ()=>{closeSort();cue('back')});
+  $('sortSheet').addEventListener('click', e => { if (e.target === $('sortSheet')) { closeSort(); cue('back'); } });
   $('sOk').addEventListener('click', async () => {
-    if (sortDraft.join('\n') === sortFrom.join('\n')) { closeSort(); return; }
+    if (sortDraft.join('\n') === sortFrom.join('\n')) { closeSort(); cue('back'); return; }
+    const finishSound=beginCue();
     busyBtn($('sOk'), true); $('sErr').textContent = '';
     try {
       const j = await api({ action: 'reorder', sheets: sortDraft });
       items.forEach(x => { if (j.orders && j.orders[x.id] !== undefined) x.order = j.orders[x.id]; });
-      sortItems(); closeSort(); render(); toast('種類の並びを変えました');
+      sortItems(); closeSort(); render(); finishSound('changed'); toast('種類の並びを変えました');
     } catch (err) {
+      finishSound('error');
       if (err.message === 'changed') { $('sErr').textContent = 'だれかが種類を変えたので、読み直しました。もう一度並べてください'; await load(); openSort(); }
       else $('sErr').textContent = errText(err);
     } finally { busyBtn($('sOk'), false); }
@@ -610,13 +619,13 @@ body.pending{padding-bottom:calc(220px + env(safe-area-inset-bottom))}
 
   $('chips').addEventListener('click', e => {
     if (e.target.closest('#sortBtn')) { openSort(); return; }
-    const b = e.target.closest('.chip'); if (b) { sheetFilter = b.dataset.s; chips(); animateNext = true; renderList(); }
+    const b = e.target.closest('.chip'); if (b) { if(sheetFilter!==b.dataset.s)cue('select'); sheetFilter = b.dataset.s; chips(); animateNext = true; renderList(); }
   });
   $('q').addEventListener('input', () => view === 'list' && renderList());
-  $('have').addEventListener('click', () => { onlyHave = !onlyHave; $('have').setAttribute('aria-checked', onlyHave); animateNext = true; renderList(); });
+  $('have').addEventListener('click', () => { onlyHave = !onlyHave; cue(onlyHave?'on':'off'); $('have').setAttribute('aria-checked', onlyHave); animateNext = true; renderList(); });
   $('undo').addEventListener('click', () => { const u = lastUndo; $('toast').classList.remove('on'); if (u) u(); });
-  $('tabList').addEventListener('click', () => { view = 'list'; animateNext = true; $('tabList').setAttribute('aria-selected', true); $('tabLog').setAttribute('aria-selected', false); render(); });
-  $('tabLog').addEventListener('click', () => { view = 'log'; $('tabLog').setAttribute('aria-selected', true); $('tabList').setAttribute('aria-selected', false); render(); });
+  $('tabList').addEventListener('click', () => { if(view!=='list')cue('slide'); view = 'list'; animateNext = true; $('tabList').setAttribute('aria-selected', true); $('tabLog').setAttribute('aria-selected', false); render(); });
+  $('tabLog').addEventListener('click', () => { if(view!=='log')cue('slide'); view = 'log'; $('tabLog').setAttribute('aria-selected', true); $('tabList').setAttribute('aria-selected', false); render(); });
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && token && !editing && !sortDraft && !pending.size && !confirming) load(); });
 
   let ready=false;

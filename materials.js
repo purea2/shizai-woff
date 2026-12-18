@@ -1,5 +1,7 @@
 // 小田原と現場の共通操作。確定するまで在庫APIには書き込まない。
 function mountStockTools(ctx){
+ const cue=name=>ctx.cue?.(name)
+ const beginCue=()=>ctx.beginCue?.()??(()=>{})
  const {field,$,esc,tidy}=ctx
  const style=document.createElement('style')
  style.textContent=`
@@ -64,7 +66,7 @@ function mountStockTools(ctx){
    panel.className='quickSet';input.after(panel)
    values.forEach(v=>{
      const b=document.createElement('button');b.textContent=v+suffix;b.type='button';b.dataset.val=v
-     b.onclick=()=>{input.value=v;input.dispatchEvent(new Event('input',{bubbles:true}))}
+     b.onclick=()=>{if(input.value!==String(v))cue('select');input.value=v;input.dispatchEvent(new Event('input',{bubbles:true}))}
      panel.append(b)
    })
    input.addEventListener('input',()=>{for(const b of panel.children)b.setAttribute('aria-pressed',String(b.dataset.val===input.value))})
@@ -72,7 +74,7 @@ function mountStockTools(ctx){
  choices('amount',[1,5,10,30],'個')
  choices('fSpec',[15,20,25,32,40,50,65,80,100,125,150,200].map(s=>s+'A'))
  choices('fQty',[1,5,10,30],'個')
- const open=(id)=>{const d=$(id);d.querySelectorAll('.place').forEach(p=>p.textContent=place());d.showModal();d.scrollTop=0}
+ const open=(id)=>{const d=$(id);d.querySelectorAll('.place').forEach(p=>p.textContent=place());d.showModal();d.scrollTop=0;cue('open')}
  const guard=fn=>{if(ctx.guard())fn()}
  const batch=$('batch'),amount=$('amount'),save=$('saveQty')
  let saving=false
@@ -90,13 +92,14 @@ function mountStockTools(ctx){
    $('batchTitle').textContent=tidy(x.name)+'　'+tidy(x.spec)
    $('current').textContent='現在の在庫　'+x.qty+' 個'
    batch.querySelector('.issue').textContent=''
-   $('out').onclick=()=>{sign=-1;check()};$('in').onclick=()=>{sign=1;check()}
+   $('out').onclick=()=>{if(sign!==-1)cue('select');sign=-1;check()};$('in').onclick=()=>{if(sign!==1)cue('select');sign=1;check()}
    amount.value=n;amount.oninput=check;amount.dispatchEvent(new Event('input'))
    save.onclick=async()=>{
      const d=check();if(save.disabled||saving)return
      saving=true;batch.querySelectorAll('button,input').forEach(e=>e.disabled=true)
-     try{await ctx.adjust(x,d);batch.close()}
-     catch(e){batch.querySelector('.issue').textContent=ctx.errText(e)}
+     const finishSound=beginCue()
+     try{await ctx.adjust(x,d);batch.close();finishSound('saved')}
+     catch(e){finishSound('error');batch.querySelector('.issue').textContent=ctx.errText(e)}
      finally{saving=false;batch.querySelectorAll('button,input').forEach(e=>e.disabled=false);check()}
    }
    open('batch')
@@ -189,7 +192,7 @@ function heading(x){const p=/エルボ|えるぼ/.test(x.name+x.sheet)?(/45/.tes
      r.onerror=()=>{if(recognition===r){stopVoice();keyboard()}}
      r.onend=()=>{if(recognition===r){stopVoice();if(!heard.value)keyboard()}}
      heard.value='';heard.disabled=true;result.replaceChildren()
-     listen.textContent='■ 停止';listen.classList.add('live');status('話し終えたら停止してください')
+     listen.textContent='■ 停止';listen.classList.add('live');window.StockSnd?.stop?.();status('話し終えたら停止してください')
      r.start()
    }catch{stopVoice();keyboard()}
  }
@@ -285,9 +288,9 @@ function tip(t){const p=document.createElement('p');p.textContent=t;result.appen
  function showGuide(t){
    topic=topics[t]?t:'新規登録';step=0;paintGuide();open('help')
  }
- $('topics').onclick=e=>{if(e.target.closest('button')){topic=e.target.textContent;step=0;paintGuide()}}
- $('prev').onclick=()=>{step--;paintGuide()}
- $('forward').onclick=()=>{if(step>=topics[topic].length-1)$('help').close();else{step++;paintGuide()}}
+ $('topics').onclick=e=>{if(e.target.closest('button')){if(topic!==e.target.textContent||step)cue('select');topic=e.target.textContent;step=0;paintGuide()}}
+ $('prev').onclick=()=>{step--;paintGuide();cue('slide')}
+ $('forward').onclick=()=>{if(step>=topics[topic].length-1){$('help').close();cue('back')}else{step++;paintGuide();cue('slide')}}
  $('guideImg').onclick=()=>$('guideImg').classList.toggle('zoom')
  $('how').onclick=()=>guard(()=>showGuide(ctx.view()==='log'?'取り消し':'新規登録'))
  $('helpTalk').onclick=()=>{$('help').close();guard(openVoice)}
@@ -352,8 +355,8 @@ function tip(t){const p=document.createElement('p');p.textContent=t;result.appen
    alert(errors[e.message]||'通信を確認できませんでした。この画面で内容を変えずに再度送ると、同じ受付番号で確認できます。')
  }
  function draftMode(){ $('supportDraft').hidden=false;$('supportPreview').hidden=true;suggest();alert('') }
- $('question').onclick=()=>{kind='質問';suggest()}
- $('suggest').onclick=()=>{kind='改善要望';suggest()}
+ $('question').onclick=()=>{if(kind!=='質問')cue('select');kind='質問';suggest()}
+ $('suggest').onclick=()=>{if(kind!=='改善要望')cue('select');kind='改善要望';suggest()}
  question.oninput=suggest
  $('resolved').onclick=()=>support.close()
  $('supportDone').onclick=()=>support.close()
@@ -369,15 +372,15 @@ function tip(t){const p=document.createElement('p');p.textContent=t;result.appen
  $('previewMessage').onclick=()=>{
    const text=question.value.trim();if(!text)return
    if(kind+'\n'+text!==savedText){ticket=crypto.randomUUID();savedText=kind+'\n'+text}
-   $('supportDraft').hidden=true;$('supportPreview').hidden=false
+   $('supportDraft').hidden=true;$('supportPreview').hidden=false;cue('confirm')
    $('reviewText').textContent=ctx.place()+'　'+$('me').textContent.replace(/ さんとして記録します$/,'')+'\n'+savedText
  }
- $('reviseMessage').onclick=draftMode
+ $('reviseMessage').onclick=()=>{draftMode();cue('back')}
  $('copyQuestion').onclick=async()=>{
    const text=$('reviewText').textContent
    try{
      await navigator.clipboard.writeText(text)
-     if(support.open&&text===$('reviewText').textContent)alert('コピーしました。LINE WORKSの個人トークに貼り付けてください。')
+     if(support.open&&text===$('reviewText').textContent){cue('select');alert('コピーしました。LINE WORKSの個人トークに貼り付けてください。')}
    }catch{
      if(!support.open||text!==$('reviewText').textContent)return
      draftMode();question.focus();question.select();alert('選択した文章を長押ししてコピーしてください。')
@@ -385,13 +388,15 @@ function tip(t){const p=document.createElement('p');p.textContent=t;result.appen
  }
  $('sendMessage').onclick=async()=>{
    if(!ticket||support.dataset.saving||$('supportPreview').hidden)return
+   const finishSound=beginCue()
    support.dataset.saving='yes';alert('')
    const buttons=support.querySelectorAll('button');buttons.forEach(b=>b.disabled=true)
    try{
      const {entry}=await ctx.support({action:'feedback',ticket,kind,text:question.value.trim()})
      $('supportMessage').textContent=statusText(entry)+'　受付番号 '+entry.ticket.slice(0,8)
      $('supportPreview').hidden=true;$('supportDone').hidden=false;ticket='';savedText='';question.value='';$('reviewText').textContent=''
-   }catch(e){supportError(e)}
+     finishSound('changed')
+   }catch(e){finishSound('error');supportError(e)}
    finally{delete support.dataset.saving;buttons.forEach(b=>b.disabled=false)}
  }
  support.onclose=()=>{ticket='';savedText='';question.value='';$('reviewText').textContent='';$('supportMessage').textContent=''}
@@ -400,8 +405,8 @@ function tip(t){const p=document.createElement('p');p.textContent=t;result.appen
  const sound=window.StockSnd?.mount(ctx,popup)
  const dialogs=[...document.querySelectorAll('dialog.stockDialog')]
  for(const d of dialogs){
-   d.oncancel=e=>{if(saving||d.dataset.saving)e.preventDefault()}
-   d.querySelectorAll('.close,.cancel').forEach(b=>b.onclick=()=>{if(!saving&&!d.dataset.saving)d.close()})
+   d.oncancel=e=>{if(saving||d.dataset.saving)e.preventDefault();else cue('back')}
+   d.querySelectorAll('.close,.cancel').forEach(b=>b.onclick=()=>{if(!saving&&!d.dataset.saving){d.close();cue('back')}})
  }
  return {valid,heading,opened:()=>dialogs.some(d=>d.open),close:()=>dialogs.forEach(d=>d.close()),
    access(ok,list){$('quick').hidden=!(ok&&list);$('how').hidden=!ok;$('supportOpen').hidden=!ok;home?.access(ok,list);sound?.(ok)}}
