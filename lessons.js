@@ -66,7 +66,7 @@ window.mountStockLessons=function mountStockLessons(ctx){
     if(rows.length)return;
     topics.forEach(([title,desc,duration],i)=>{
       const b=document.createElement('button');b.type='button';b.className='ls-episode';
-      if(i===2||i===3)return;
+      if(i===2)return;
       b.innerHTML='<img alt="" width="76" height="72" loading="lazy" src="'+base+(i+1)+'.jpg"><span class="ls-details"><span class="ls-number">第'+(i+1)+'話 <span>'+duration+'</span></span><b>'+title+'</b><small>'+desc+'</small></span>'+play;
       b.onclick=()=>{returnY=dialog.scrollTop;watch(i)};list.append(b);rows[i]=b;
     });
@@ -79,7 +79,7 @@ window.mountStockLessons=function mountStockLessons(ctx){
     issue.hidden=true;
   }
   async function watch(i){
-    if(![0,1,4].includes(i))return;
+    if(![0,1,3,4].includes(i))return;
     stop();last=i;menu.hidden=true;back.hidden=false;stage.hidden=false;dialog.setAttribute('data-watch','');
     heading.textContent=topics[i][0];dialog.scrollTop=0;wait.hidden=false;progress.removeAttribute('value');
     const v=video=document.createElement('video');

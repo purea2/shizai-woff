@@ -7,7 +7,7 @@
 <meta name="theme-color" content="#1d5fa8">
 <link rel="apple-touch-icon" href="./app-192.png?c=1">
 <link rel="manifest" href="./home.webmanifest">
-<script src="./home.js?c=3"></script>
+<script src="./home.js?c=4"></script>
 <style>
 /* VOICE 倉庫の棚の前で、片手で数を直す道具。静かで大きく、押し間違えにくい
    IDEA  倉庫の棚札（品名の札に、規格ごとの数が並ぶ）
@@ -150,8 +150,8 @@ body.pending{padding-bottom:calc(220px + env(safe-area-inset-bottom))}
 </head>
 <body>
 <header>
-  <div class="titleRow"><h1>小田原営業所倉庫</h1><button type="button" id="infoOpen" aria-label="案内とお問い合わせ" aria-haspopup="dialog" hidden><svg aria-hidden="true" viewBox="0 0 36 36" fill="none"><circle cx="18" cy="18" r="16" stroke="currentColor" stroke-width="2"/><circle cx="18" cy="10.8" r="2" fill="currentColor"/><path d="M15 16h3v10m-3 0h6" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/></svg></button></div>
-  <div class="metaRow"><div class="me" id="me">読み込み中…</div><button id="have" class="sw" type="button" role="switch" aria-checked="true" hidden><span class="track"><span class="knob"></span></span>あるものだけ</button></div>
+  <div class="titleRow"><h1>小田原営業所倉庫</h1><button id="have" type="button" aria-pressed="false" hidden><span aria-hidden="true" class="mark"></span>全部</button><button type="button" id="infoOpen" aria-label="案内とお問い合わせ" aria-haspopup="dialog" hidden><svg aria-hidden="true" viewBox="0 0 36 36" fill="none"><circle cx="18" cy="18" r="16" stroke="currentColor" stroke-width="2"/><circle cx="18" cy="10.8" r="2" fill="currentColor"/><path d="M15 16h3v10m-3 0h6" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/></svg></button></div>
+  <div class="metaRow"><div class="me" id="me">読み込み中…</div></div>
   <div class="tools">
     <input id="q" type="search" placeholder="品名・規格で探す" aria-label="探す">
   </div>
@@ -203,9 +203,12 @@ body.pending{padding-bottom:calc(220px + env(safe-area-inset-bottom))}
 
 <script charset="utf-8" src="https://static.worksmobile.net/static/wm/woff/edge/3.7.4/sdk.js"></script>
 <script src="config.js"></script>
-<script src="materials.js?c=3"></script>
-<script src="snd.js?c=3"></script>
-<script src="lessons.js?c=3"></script>
+<script src="stock.js?c=4"></script>
+<script src="device.js?c=4"></script>
+<script src="materials.js?c=4"></script>
+<script src="snd.js?c=4"></script>
+<script src="receipt.js?c=4"></script>
+<script src="lessons.js?c=4"></script>
 <script>
 {
   const $ = id => document.getElementById(id);
@@ -214,40 +217,50 @@ body.pending{padding-bottom:calc(220px + env(safe-area-inset-bottom))}
   let token = '', items = [], sheetFilter = '', onlyHave = true, view = 'list', lastUndo = null, toastTimer = null, animateNext = true;
   const SPIN = '<span class="spin" aria-hidden="true"></span>';
   const busy = new Set();
+  let readGeneration=0;
+  function prioritizeInput(){if(ready&&reading){readGeneration++;reading=false}}
 
   async function api(body) {
-    const res = await fetch(CONFIG.gasUrl, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(Object.assign({ token }, body)) });
+    const controller=new AbortController();
+    const timer=setTimeout(()=>controller.abort(),36000);
+    try{
+    const res = await fetch(CONFIG.gasUrl, { signal:controller.signal,method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(Object.assign({ token }, body)) });
     const j = await res.json();
     if (res.ok===false || !j.ok) throw new Error(j.error || 'error');
     return j;
+    }finally{clearTimeout(timer)}
   }
 
-  const ERR = { not_signed_in: 'ラインワークスから開いてください', not_member: 'ラインワークスのログインが切れました。開き直してください', other_company: 'この会社の人だけが使えます', below_zero: '0より少なくはできません', no_item: 'その品目が見つかりません（だれかが消したかもしれません）', bad_delta: '数の指定が正しくありません',
+  const ERR = { duplicate_id:'同じ番号の資材が複数あります。管理者にお知らせください。',capacity:'倉庫で使える品目番号が足りません。管理者にお知らせください。', changed:'ほかの人が更新しました。最新の数を確認してください。',busy:'処理が終わってから操作してください。',unavailable:'接続を確認できません。もう一度読み込んでください。',uncertain:'数を再入力する前に最近の記録を確認してください。', not_signed_in: 'ラインワークスから開いてください', not_member: 'ラインワークスのログインが切れました。開き直してください', other_company: 'この会社の人だけが使えます', below_zero: '0より少なくはできません', no_item: 'その品目が見つかりません（だれかが消したかもしれません）', bad_delta: '数の指定が正しくありません',
     duplicate: '同じ種類・品名・規格のものが、もうあります', need_name: '種類と品名を入れてください', too_long: '文字が長すぎます', bad_qty: '数は0〜9999で入れてください' };
   const label = s => tidy(s).replace(/^資材管理表\s*/, '').replace(/^[（(]|[）)]$/g, '') || tidy(s);
-  const errText = e => ERR[e.message] || ('うまくいきませんでした（' + e.message + '）');
+  const errText = e => e.detail||ERR[e.message]||'通信結果を確認できません。最近の記録を確認してください。';
 
   const cue = name => window.StockSnd?.play?.(name);
   const beginCue = () => window.StockSnd?.begin?.() ?? (()=>{});
   const tools=mountStockTools({
     cue, beginCue,
     field:false, $, esc, tidy, toast, hideToast, openForm, label, errText,
-    items:()=>items, view:()=>view, sheet:()=>sheetFilter, newType:()=>NEW, support:api,
-    place:()=>'小田原営業所倉庫',
+    items:()=>items, byId:id=>rowFor(id), view:()=>view, sheet:()=>sheetFilter, newType:()=>NEW, support:api,
+    place:()=>'小田原営業所倉庫',works:true,receive:data=>receiveWarehouse(data),
     guard(){
       if(pending.size){showConfirm();return false}
-      if(!ready || confirming || busy.size ||  $('sheet').classList.contains('on') || sortDraft){
+      if(!ready || reading || sending || confirming || busy.size ||  $('sheet').classList.contains('on') || sortDraft){
         toast('処理が終わってから操作してください',null,true);return false;
       }
       hideToast();return true
     },
     async adjust(x,d){
       const result=await send([{id:x.id,d}]);
-      if(result.failed.length||!result.ok.length)throw result.error||Error('no_item');
-      renderList();toast(what(x)+'　残り '+result.ok[0].x.qty+' 個',()=>undoSent(result.ok));
+      if(result.failed.length||!result.ok.length){
+        const e=result.error||Error('no_item');
+        if(['uncertain','changed','no_item'].includes(e.message)){setTimeout(()=>{tools.close();render();toast(errText(e),null,true);refreshLater()},50)}
+        throw e;
+      }
+      render();toast(what(x)+'　残り '+result.ok[0].x.qty+' 個',()=>undoSent(result.ok));
     },
     search(x){
-      onlyHave=false;$('have').setAttribute('aria-checked',false);
+      allMode(true);
       $('q').value=tidy(x.name)+' '+tidy(x.spec);sheetFilter=x.sheet;render()
     },
 
@@ -259,7 +272,7 @@ body.pending{padding-bottom:calc(220px + env(safe-area-inset-bottom))}
       blocked:()=>pending.size?showConfirm():toast('処理が終わってから操作してください',null,true),
       works:true,warehouse:true,direct:false,mode:'ready',cue,home:()=>'warehouse',admin:()=>false,
       async movie(n,signal){
-        if(!ready||![1,2,5].includes(n)||!token)throw Error('not_signed_in');
+        if(!ready||![1,2,4,5].includes(n)||!token)throw Error('not_signed_in');
         const value=woff.getAccessToken();
         if(!value)throw Error('not_signed_in');
         const res=await fetch('https://gora-stock-693afd.delibage2.chatgpt.site/lessons/warehouse/'+n,{
@@ -277,32 +290,71 @@ body.pending{padding-bottom:calc(220px + env(safe-area-inset-bottom))}
     tools.access=(ok,list)=>{prior.access(ok,list);lessons.access(ok)};
   }
 
-  function chips() {
-    const sheets = [...new Set(items.map(x => x.sheet))];
-    if (sheetFilter && !sheets.includes(sheetFilter)) sheetFilter = '';
-    $('chips').innerHTML = ['<button class="chip" type="button" data-s="" aria-pressed="' + (sheetFilter === '') + '">すべて</button>']
-      .concat(sheets.map(s => '<button class="chip" type="button" data-s="' + esc(s) + '" aria-pressed="' + (sheetFilter === s) + '">' + esc(label(s)) + '</button>'))
-      .concat(sheets.length > 1 ? ['<button class="chip sort" type="button" id="sortBtn">⇅ 並べ替え</button>'] : []).join('');
+  // 保存済みの在庫と画面上の定番候補を分離し、登録は確定時だけ行う。
+  const entry=window.StockEntry;
+  let displayItems=[];
+  const rowFor=id=>items.find(x=>x.id===id)||entry.catalog(items).find(x=>x.id===id&&x.virtual);
+  function allMode(all){
+    onlyHave=!all;
+    $('have').setAttribute('aria-pressed',String(all));
+    $('have').setAttribute('aria-label',all?'全部（在庫ありだけに戻す）':'全部（0個と定番品も表示）');
+    $('have').title=all?'在庫があるものだけに戻す':'0個と定番の資材も表示する';
   }
-
+  function toggleAll(){
+    if(view!=='list'||!ready||confirming)return;
+    if(pending.size){showConfirm();return}
+    allMode(onlyHave);cue(onlyHave?'off':'on');
+    if(!onlyHave){$('q').value='';sheetFilter=''}
+    animateNext=true;render();window.scrollTo(0,0);
+  }
+  function chips() {
+    const actual=[...new Set(items.map(x=>x.sheet))];
+    displayItems=onlyHave?items:entry.catalog(items);
+    const sheets=[...new Set(displayItems.filter(x=>!onlyHave||x.qty>0||pending.has(x.id)||busy.has(x.id)).map(x=>x.sheet))];
+    if(sheetFilter&&!sheets.includes(sheetFilter))sheetFilter='';
+    $('chips').innerHTML=['<button class="chip" type="button" data-s="" aria-pressed="'+(sheetFilter==='')+'">全種類</button>']
+      .concat(sheets.map(s=>'<button class="chip" type="button" data-s="'+esc(s)+'" aria-pressed="'+(sheetFilter===s)+'">'+esc(label(s))+'</button>'))
+      .concat(actual.length>1?['<button class="chip sort" type="button" id="sortBtn">⇅ 並べ替え</button>']:[]).join('');
+  }
+  function drawStockRow(x) {
+    const id=esc(x.id),name=esc(tidy(x.name)+' '+tidy(x.spec)),n=shownQty(x),spec=esc(tidy(x.spec)||'（規格なし）');
+    const left=x.virtual?'<span class="sampleSpec">'+spec+'</span>':
+      '<button class="ed" type="button" data-edit="'+id+'" aria-label="'+name+'を編集"><span class="spec">'+spec+'</span><span class="pen">✎</span>'+
+        (x.updatedBy&&x.updatedBy!=='エクセルから移行'?'<span class="who">'+esc(x.updatedBy)+'・'+esc(when(x.updatedAt))+'</span>':'')+'</button>';
+    const right=x.virtual?'<span class="sampleTag">定番</span>':'<button type="button" class="bin" data-bin="'+id+'" aria-label="'+name+'を削除">削除</button>';
+    const p=pending.get(x.id)||0;
+    return '<div class="row">'+left+
+      '<button class="b m" type="button" data-id="'+id+'" data-d="-1" aria-label="'+name+'を1つ減らす"'+(n<=0||busy.has(x.id)?' disabled':'')+'>−</button>'+
+      '<button type="button" aria-label="'+name+' '+esc(n)+'個、まとめて増減" class="qty'+(n<=0?' z':'')+(p?' pend':'')+'" data-q="'+id+'"><span class="n"'+(n>=1000?' data-wide':'')+'>'+esc(n)+'</span>'+
+      (p?'<span class="pd '+(p>0?'p':'m')+'">'+esc(signed(p))+'</span>':'')+'</button>'+
+      '<button class="b p" type="button" data-id="'+id+'" data-d="1" aria-label="'+name+'を1つ増やす"'+(busy.has(x.id)||n>=9999?' disabled':'')+'>＋</button>'+right+'</div>';
+  }
   function renderList() {
-    tools.access(true, true);
-    const q = tidy($('q').value).toLowerCase().split(' ').filter(Boolean);
-    const shown = items.filter(x => (!sheetFilter || x.sheet === sheetFilter) && (!onlyHave || x.qty > 0 || busy.has(x.id) || pending.has(x.id))
-      && q.every(w => (tidy(x.name) + ' ' + tidy(x.spec)).toLowerCase().includes(w)));
-    const addBtn = '';
-    if (!shown.length) { $('main').innerHTML = '<p class="empty">' + (onlyHave ? '該当するものは倉庫にありません' : '該当する品目がありません') + '</p>' + addBtn; return; }
-    const groups = [];
-    const at = {};
-    for (const x of shown) { const k = JSON.stringify([x.sheet,x.name]); if (!(k in at)) { at[k] = groups.length; groups.push({ name: tidy(x.name), list: [] }); } groups[at[k]].list.push(x); }
-    // 種類を切り替えた時・探した時だけ、札が下からふわっと出る（＋－のたびには動かさない）
-    const anim = animateNext; animateNext = false;
+    if(view!=='list'||!ready)return;
+    tools.access(true,true);
+    allMode(!onlyHave);
+    const q=tidy($('q').value);
+    displayItems=onlyHave?items:entry.catalog(items);
+    const shown=displayItems.filter(x=>(!sheetFilter||x.sheet===sheetFilter)&&(!onlyHave||x.qty>0||busy.has(x.id)||pending.has(x.id))&&entry.search(x,q));
     $('main').removeAttribute('aria-busy');
-    $('main').innerHTML = groups.map((g, gi) => '<section class="tag' + (anim && gi < 8 ? ' enter" style="animation-delay:' + gi * 40 + 'ms' : '') + '"><h2>' + tools.heading(g.list[0]) + '</h2>' + g.list.map(x =>
-      '<div class="row"><button class="ed" type="button" data-edit="' + esc(x.id) + '" aria-label="' + esc(tidy(x.name) + ' ' + tidy(x.spec)) + 'を編集"><span class="spec">' + esc(tidy(x.spec) || '（規格なし）') + '</span><span class="pen">✎</span>' + (x.updatedBy && x.updatedBy !== 'エクセルから移行' ? '<span class="who">' + esc(x.updatedBy) + '・' + esc(when(x.updatedAt)) + '</span>' : '') + '</button>' +
-      '<button class="b m" type="button" data-id="' + esc(x.id) + '" data-d="-1" aria-label="' + esc(tidy(x.name) + ' ' + tidy(x.spec)) + 'を1つ減らす"' + (shownQty(x) <= 0 || busy.has(x.id) ? ' disabled' : '') + '>−</button>' +
-      '<button type="button" aria-label="まとめて増減" class="qty' + (shownQty(x) <= 0 ? ' z' : '') + (pending.has(x.id) ? ' pend' : '') + '" data-q="' + esc(x.id) + '"><span class="n">' + esc(shownQty(x)) + '</span>' + (pending.has(x.id) ? '<span class="pd ' + (pending.get(x.id) > 0 ? 'p' : 'm') + '">' + signed(pending.get(x.id)) + '</span>' : '') + '</button>' +
-      '<button class="b p" type="button" data-id="' + esc(x.id) + '" data-d="1" aria-label="' + esc(tidy(x.name) + ' ' + tidy(x.spec)) + 'を1つ増やす"' + (busy.has(x.id) ? ' disabled' : '') + '>＋</button><button type="button" class="bin" data-bin="' + esc(x.id) + '">削除</button></div>').join('') + '</section>').join('') + addBtn;
+    if(!shown.length){
+      const noMatch=q||sheetFilter?'該当する資材がありません':'在庫のある資材がありません';
+      $('main').innerHTML='<div class="empty">'+noMatch+(onlyHave?'<button type="button" id="seeAll">全部を見る（0個・定番品も）</button>':'')+'</div>';
+      if($('seeAll'))$('seeAll').onclick=toggleAll;
+      return;
+    }
+    const groups=new Map();
+    for(const x of shown){
+      const key=JSON.stringify([x.sheet,x.name]);
+      if(!groups.has(key))groups.set(key,[]);
+      groups.get(key).push(x);
+    }
+    const anim=animateNext;animateNext=false;
+    const tags=[...groups.values()].map((list,i)=>{
+      if(!onlyHave&&list.some(x=>x.virtual))list.sort((a,b)=>entry.specKey(a.spec).localeCompare(entry.specKey(b.spec),'ja',{numeric:true}));
+      return '<section class="tag'+(anim&&i<6?' enter" style="animation-delay:'+i*30+'ms':'')+'"><h2>'+tools.heading(list[0])+'</h2>'+list.map(drawStockRow).join('')+'</section>';
+    });
+    $('main').innerHTML=(!onlyHave&&shown.some(x=>x.virtual)?'<div id="stockIntro">「定番」は未登録です。＋か数字を押し、確定すると登録されます。</div>':'')+tags.join('');
   }
 
   function when(iso) {
@@ -313,13 +365,18 @@ body.pending{padding-bottom:calc(220px + env(safe-area-inset-bottom))}
 
   async function renderLog() {
     tools.access(true, false);
+    const ticket=++historyRun;
     logArmed = null; $('main').innerHTML = '<p class="msg">' + SPIN + '読み込み中…</p>';
     try {
       const j = await api({ action: 'history', limit: 50 });
+      if(view!=='log'||ticket!==historyRun)return;
+      const retired=new Set();
       const line = r => {
+        const code=eventKey(r.id,r.at),invalid=retired.has(r.id);
+        if(['削除','追加'].includes(r.op))retired.add(r.id);
         const what = esc(tidy(r.name)) + ' ' + esc(tidy(r.spec));
         if (r.op === 'change') return what + '　<span class="d ' + (r.delta < 0 ? 'm' : 'p') + '">' + (r.delta > 0 ? '＋' : '−') + esc(Math.abs(r.delta)) + '</span>　' + esc(r.before) + ' → ' + esc(r.after) +
-          (items.some(i => i.id === r.id) && r.delta ? '<button class="rev" type="button" data-rev="' + esc(r.id) + '" data-d="' + (-r.delta) + '" data-w="' + esc(tidy(r.name) + ' ' + tidy(r.spec)) + '">戻す</button>' : '');
+          (restored.has(code)?'　<span>取り消し済み</span>':!invalid && matchesHistory(r) && r.delta ? '<button data-event="'+esc(code)+'" class="rev" type="button" data-rev="' + esc(r.id) + '" data-d="' + (-r.delta) + '" data-w="' + esc(tidy(r.name) + ' ' + tidy(r.spec)) + '">戻す</button>' : '');
         if (r.op === '追加') return '<b>追加</b>　' + what + '（数 ' + esc(r.after) + '）';
         if (r.op === '変更') return '<b>名前を直した</b>　' + esc(tidy(r.before)) + ' → ' + esc(tidy(r.after));
         if (r.op === '削除') return '<b>削除</b>　' + what + '（' + esc(tidy(r.before)) + '）';
@@ -329,7 +386,7 @@ body.pending{padding-bottom:calc(220px + env(safe-area-inset-bottom))}
       $('main').innerHTML = j.rows.length ? '<div class="log enter">' + j.rows.map(r =>
         '<div><span class="t">' + esc(when(r.at)) + '　' + esc(r.who) + '</span><br>' + line(r) + '</div>').join('') + '</div>'
         : '<p class="empty">まだ記録はありません</p>';
-    } catch (e) { $('main').innerHTML = '<p class="msg">' + esc(errText(e)) + '</p>'; }
+    } catch (e) { if(view!=='log'||ticket!==historyRun)return; $('main').innerHTML = '<p class="msg">' + esc(errText(e)) + '</p>'; }
   }
 
   function render() { view === 'list' ? (chips(), renderList()) : ($('chips').innerHTML = '', renderLog()); }
@@ -367,10 +424,10 @@ body.pending{padding-bottom:calc(220px + env(safe-area-inset-bottom))}
   const signed = d => (d > 0 ? '＋' : '−') + Math.abs(d);
 
   function tap(id, d) {
-    const x = items.find(i => i.id === id);
-    if (!x || confirming || busy.has(id)) return;
+    const x = rowFor(id);
+    if (!x || confirming || busy.has(id) || sending||reading) return;
     const p = (pending.get(id) || 0) + d;
-    if (x.qty + p < 0 || Math.abs(p) > MAX_STEP) { cue('error'); if (navigator.vibrate) navigator.vibrate([20, 40, 20]); return; }
+    if (x.qty+p>9999 || x.qty + p < 0 || Math.abs(p) > MAX_STEP) { cue('error'); if (navigator.vibrate) navigator.vibrate([20, 40, 20]); return; }
     if (p === 0) pending.delete(id); else pending.set(id, p);
     hideToast(); hideConfirm();
     paintRow(x); bump(id, d); cue('count');
@@ -385,20 +442,21 @@ body.pending{padding-bottom:calc(220px + env(safe-area-inset-bottom))}
     if (!q) { renderList(); return; }
     const p = pending.get(x.id) || 0, n = shownQty(x);
     q.querySelector('.n').textContent = n;
+    q.setAttribute('aria-label',what(x)+' '+n+'個、まとめて増減');q.querySelector('.n').toggleAttribute('data-wide',n>=1000);
     q.classList.toggle('z', n <= 0); q.classList.toggle('pend', !!p);
     let badge = q.querySelector('.pd');
     if (p) { if (!badge) { badge = document.createElement('span'); badge.className = 'pd'; q.appendChild(badge); } badge.textContent = signed(p); badge.className = 'pd ' + (p > 0 ? 'p' : 'm'); }
     else if (badge) badge.remove();
-    q.parentElement.querySelectorAll('button[data-id]').forEach(b => { b.disabled = busy.has(x.id) || (b.dataset.d === '-1' && n <= 0); });
+    q.parentElement.querySelectorAll('button[data-id]').forEach(b => { b.disabled = busy.has(x.id) || (b.dataset.d === '-1' && n <= 0)||(b.dataset.d==='1' && n>=9999); });
     const ed = q.parentElement.querySelector('.ed');
     if (ed && x.updatedBy && x.updatedBy !== 'エクセルから移行') { let w = ed.querySelector('.who'); if (!w) { w = document.createElement('span'); w.className = 'who'; ed.appendChild(w); } w.textContent = x.updatedBy + '・' + when(x.updatedAt); }
   }
 
   function showConfirm() {
     if (!pending.size) return;
-    const list = [...pending].map(([id, d]) => ({ x: items.find(i => i.id === id), d })).filter(v => v.x);
-    $('cfList').innerHTML = list.slice(0, 4).map(v => '<div><span class="w">' + esc(what(v.x)) + '</span><span class="v">' + esc(v.x.qty) + ' → <b>' + esc(v.x.qty + v.d) + '</b><span class="d ' + (v.d > 0 ? 'p' : 'm') + '">（' + signed(v.d) + '）</span></span></div>').join('') +
-      (list.length > 4 ? '<div class="more">ほか ' + (list.length - 4) + ' 件</div>' : '');
+    const list = [...pending].map(([id, d]) => ({ x: rowFor(id), d })).filter(v => v.x);
+    $('cfList').innerHTML = list.map(v => '<div><span class="w">' + esc(what(v.x)) + '</span><span class="v">' + esc(v.x.qty) + ' → <b>' + esc(v.x.qty + v.d) + '</b><span class="d ' + (v.d > 0 ? 'p' : 'm') + '">（' + signed(v.d) + '）</span></span></div>').join('') +
+      '';
     $('cfTitle').textContent = list.length > 1 ? list.length + ' 件の変更を確定しますか？' : 'この変更を確定しますか？';
     $('confirm').classList.add('on'); document.body.classList.add('pending');
     if (navigator.vibrate) navigator.vibrate(15);
@@ -410,7 +468,7 @@ body.pending{padding-bottom:calc(220px + env(safe-area-inset-bottom))}
     if (confirming) return;
     const ids = [...pending.keys()]; const back = new Map(pending);
     pending.clear(); clearTimeout(idleTimer); hideConfirm();
-    ids.forEach(id => { const x = items.find(i => i.id === id); if (x) { paintRow(x); bump(id, -back.get(id)); } });
+    ids.forEach(id => { const x = rowFor(id); if (x) { paintRow(x); bump(id, -back.get(id)); } });
     if (onlyHave) renderList();
     cue('back'); toast('取り消しました（数は変えていません）');
   });
@@ -424,32 +482,140 @@ body.pending{padding-bottom:calc(220px + env(safe-area-inset-bottom))}
     const done = await send(list);
     finishSound(done.failed.length || done.ok.length!==list.length ? 'error' : 'saved');
     pending.clear(); confirming = false; busyBtn($('cfOk'), false); $('cfCancel').disabled = false; hideConfirm();
-    renderList();
-    if (done.failed.length) toast(done.failed.length + ' 件が確定できませんでした（' + errText(done.error) + '）。数は表のままです', null, true);
+    render();
+    if (done.failed.length) toast(errText(done.error), null, true);
     else toast(done.ok.length > 1 ? done.ok.length + ' 件を確定しました' : '確定しました（' + what(done.ok[0].x) + '：' + done.ok[0].x.qty + '）',
       () => undoSent(done.ok));
   });
 
-  async function send(list) {
-    const ok = [], failed = []; let error = null;
-    for (const v of list) {
-      const x = items.find(i => i.id === v.id); if (!x) continue;
-      busy.add(v.id);
-      try { const j = await api({ action: 'change', id: v.id, delta: v.d }); Object.assign(x, j.item); ok.push({ x, d: v.d }); }
-      catch (e) { failed.push(v); error = e; }
-      finally { busy.delete(v.id); }
+  // 倉庫は各品目ごとに保存。先に全件照合して、結果不明時は自動再送しない。
+  let sending=false,reading=false,historyRun=0;
+  const sameStock=(a,b)=>a&&b&&a.id===b.id&&a.name===b.name&&a.sheet===b.sheet&&a.spec===b.spec&&a.qty===b.qty&&(!a.updatedAt||!b.updatedAt||a.updatedAt===b.updatedAt);
+  // 既存の倉庫では削除後に番号が再利用されうる。番号だけで古い行を操作しない。
+  function uniqueRows(list){
+    if(!Array.isArray(list)||list.some(x=>!x?.id)||new Set(list.map(x=>x.id)).size!==list.length)throw Error('duplicate_id');
+    return list;
+  }
+  function checkCapacity(list,adds){
+    // 倉庫の既存APIは、最大番号に1を足した下3桁を採番する。
+    if(!adds)return;
+    const max=list.reduce((n,x)=>Math.max(n,Number(String(x.id).replace(/\D/g,''))||0),0);
+    if(max+adds>999)throw Error('capacity');
+  }
+  async function checkRecord(current){
+    const fresh=uniqueRows((await api({action:'list'})).items);
+    if(!current){checkCapacity(fresh,1);return fresh}
+    if(!sameStock(current,fresh.find(x=>x.id===current.id))){
+      items=fresh;sortItems();render();
+      throw Error('changed');
     }
-
-    return { ok, failed, error };
+    return fresh;
+  }
+  const restored=new Set(),restoreStore='stock.warehouse.reversed.1';
+  const eventKey=(id,at)=>at&&id?JSON.stringify([id,at]):'';
+  function rememberReverse(code){
+    if(!code)return;
+    restored.add(code);
+    try{sessionStorage.setItem(restoreStore,JSON.stringify([...restored].slice(-120)))}catch{}
+  }
+  try{for(const key of JSON.parse(sessionStorage.getItem(restoreStore)||'[]'))if(typeof key==='string')restored.add(key)}catch{}
+  const matchesHistory=r=>items.some(x=>x.id===r.id&&x.name===r.name&&String(x.spec)===String(r.spec));
+  const conflicting=(x,items)=>items.some(i=>entry.equivalent(x.name,i.name)&&entry.specKey(x.spec)===entry.specKey(i.spec));
+  const refreshLater=()=>setTimeout(()=>{if(!sending&&!reading&&!busy.size&&!confirming&&!pending.size&&!tools.opened()&&!$('sheet').classList.contains('on'))load()},120);
+  const savedPhotos=new Map();
+  const photoStorage='stock.receipts.warehouse.1';
+  function markPhoto(photo,state){
+    const now=Date.now();
+    try{for(const [hash,p] of JSON.parse(localStorage.getItem(photoStorage)||'[]'))if(p?.time>now-90*86400000&&!savedPhotos.has(hash))savedPhotos.set(hash,p)}catch{}
+    if(!state)return savedPhotos.get(photo);
+    savedPhotos.delete(photo);savedPhotos.set(photo,{state,time:now});
+    try{localStorage.setItem(photoStorage,JSON.stringify([...savedPhotos].slice(-120)))}catch{}
+  }
+  async function send(list,order=null){
+    const ok=[],failed=[];
+    if(sending||reading||!list.length)return {ok,failed:list,error:Error('busy')};
+    sending=true;
+    let error=null,started=false,partial=0,index=0,current=null;
+    try{
+      if(order&&!order.repeat&&markPhoto(order.photo))throw Error('duplicate_photo');
+      const work=list.map(v=>{
+        const x=v.sample||rowFor(v.id);
+        if(!x)throw Error('no_item');
+        if(v.original&&!sameStock(v.original,x))throw Error('changed');
+        if(!Number.isSafeInteger(v.d)||!v.d||Math.abs(v.d)>(order?9999:50)||x.qty+v.d>9999||x.qty+v.d<0)throw Error('bad_delta');
+        if(x.virtual&&(!x.name||!x.sheet||x.sheet.length>40||x.name.length>60||x.spec.length>60||[x.sheet,x.name,x.spec].some(s=>/^[=+@-]/.test(s.trim()))))throw Error('need_name');
+        return {x,d:v.d};
+      });
+      work.forEach(({x})=>busy.add(x.id));
+      const now=await api({action:'list'});
+      if(!Array.isArray(now.items))throw Error('unavailable');
+      uniqueRows(now.items);checkCapacity(now.items,work.filter(s=>s.x.virtual).length);
+      if(work.some(({x})=>x.virtual?conflicting(x,now.items):!sameStock(x,now.items.find(i=>i.id===x.id)))){
+        items=now.items;sortItems();throw Error('changed');
+      }
+      if(order)markPhoto(order.photo,'checking');
+      for(const step of work){
+        const {x,d}=step;
+        current=x;partial=0;
+        if(order)$('applyOrder').textContent='反映中 '+(index+1)+' / '+work.length;
+        if(x.virtual){
+          started=true;
+          const j=await api({action:'add',name:x.name,spec:x.spec,sheet:x.sheet,qty:d});
+          if(!j.item?.id||j.item.qty!==d)throw Error('uncertain');
+          items.push(j.item);sortItems();ok.push({x:j.item,d});
+        }else{
+          // 既存の倉庫APIは増減1回50個まで。途中まで受理された場合は自動でやり直さない。
+          let rest=d;
+          while(rest){
+            const step=Math.sign(rest)*Math.min(50,Math.abs(rest));
+            const before=x.qty;
+            started=true;
+            const j=await api({action:'change',id:x.id,delta:step});
+            if(j.item?.id!==x.id||!Number.isInteger(j.item.qty))throw Error('uncertain');
+            Object.assign(x,j.item);partial+=step;rest-=step;
+            if(x.qty!==before+step)throw Error('changed');
+          }
+          ok.push({x,d,code:eventKey(x.id,x.updatedAt)});
+        }
+        index++;partial=0;
+      }
+      if(order)markPhoto(order.photo,'done');
+    }catch(e){
+      error=e;
+      failed.push(...list.slice(index));
+      if(started){
+        // 通信が切れた場合もサーバーでは保存が完了している可能性がある。
+        if(order)markPhoto(order.photo,'checking');
+        const message=ok.length+'品目の保存を確認しました。'+(current?what(current)+(partial?'（'+Math.abs(partial)+'個まで確認）':'')+'から先は要確認です。':'')+'「最近の記録」を確認してから再入力してください。';
+        error=Object.assign(Error('uncertain'),{detail:message,done:ok.length});
+        try{const fresh=await api({action:'list'});if(Array.isArray(fresh.items)){items=fresh.items;sortItems()}}catch{}
+      }
+    }finally{
+      sending=false;busy.clear();
+      if(order)$('applyOrder').textContent='一括で反映';
+    }
+    return {ok,failed,error};
+  }
+  async function receiveWarehouse(data){
+    const list=data.rows.map((r,i)=>{
+      if(r.id)return {id:r.id,d:r.qty};
+      const similar=items.find(x=>entry.equivalent(r.name,x.name));
+      const sample={id:'~order:'+i,virtual:true,name:similar?.name||r.name,sheet:similar?.sheet||r.name,spec:r.spec,qty:0};
+      return {id:sample.id,d:r.qty,sample};
+    });
+    const r=await send(list,data);
+    if(r.error){if(r.error.message!=='duplicate_photo')render();throw r.error}
+    sheetFilter='';$('q').value='';render();window.scrollTo(0,0);
   }
 
   // 確定した直後の「取り消し」：逆の数を送る（これも記録に残る）
   async function undoSent(okList) {
     const finishSound=beginCue();
-    const done = await send(okList.map(v => ({ id: v.x.id, d: -v.d })));
-    renderList();
+    const done = await send(okList.map(v => ({ id: v.x.id, d: -v.d, original:v.x })));
+    for(const v of done.ok)rememberReverse(okList.find(x=>x.x.id===v.x.id)?.code);
+    render();
     finishSound(done.failed.length || done.ok.length!==okList.length ? 'error' : 'undone');
-    okList.forEach(v => bump(v.x.id, -v.d));
+    done.ok.forEach(v => bump(v.x.id, -v.d));
     if (done.failed.length) toast('元に戻せなかったものがあります（' + errText(done.error) + '）', null, true);
     else toast('元に戻しました');
   }
@@ -457,16 +623,19 @@ body.pending{padding-bottom:calc(220px + env(safe-area-inset-bottom))}
   // 「最近の記録」から戻す：その時の増減の逆を送る。押し間違い防止に2回押し
   let logArmed = null;
   $('main').addEventListener('click', async e => {
-    const b = e.target.closest('button[data-rev]'); if (!b) return;
-    if (logArmed !== b) { if (logArmed) logArmed.textContent = '戻す'; logArmed = b; b.textContent = 'もう一度押すと戻す'; b.classList.add('armed'); cue('confirm'); return; }
-    logArmed = null; busyBtn(b, true);
+    const b = e.target.closest('button[data-rev]'); if (!b||!b.isConnected||sending||busy.size||restored.has(b.dataset.event))return;
+    if (logArmed !== b) { if(logArmed){logArmed.textContent='戻す';logArmed.classList.remove('armed')} logArmed = b; b.textContent = 'もう一度押すと戻す'; b.classList.add('armed'); cue('confirm'); return; }
+    logArmed = null;hideToast(); busyBtn(b, true);busy.add(b.dataset.rev);
     const finishSound=beginCue();
     try {
-      const j = await api({ action: 'change', id: b.dataset.rev, delta: Number(b.dataset.d) });
-      const x = items.find(i => i.id === b.dataset.rev); if (x) Object.assign(x, j.item);
-      finishSound('undone'); toast('元に戻しました（' + b.dataset.w + '：' + j.item.qty + '）');
+      const x=items.find(i=>i.id===b.dataset.rev);
+      if(!x||tidy(x.name)+' '+tidy(x.spec)!==b.dataset.w)throw Error('changed');
+      const done=await send([{id:x.id,d:Number(b.dataset.d),original:x}]);
+      if(done.error||!done.ok.length)throw done.error||Error('uncertain');
+      rememberReverse(b.dataset.event);
+      finishSound('undone');toast('元に戻しました（'+b.dataset.w+'：'+done.ok[0].x.qty+'）');
       renderLog();
-    } catch (err) { finishSound('error'); busyBtn(b, false, '戻す'); toast(errText(err), null, true); }
+    } catch (err) { finishSound('error'); busyBtn(b, false, '戻す');toast(errText(err),null,true);renderLog(); }finally{busy.delete(b.dataset.rev)}
   });
   // 押した所から波が広がる
   document.addEventListener('pointerdown', e => {
@@ -518,18 +687,22 @@ body.pending{padding-bottom:calc(220px + env(safe-area-inset-bottom))}
     const body = { sheet: sheetVal, name: tidy($('fName').value), spec: tidy($('fSpec').value) };
     if(!body.sheet && !editing && $('fSheet').value===NEW)body.sheet=body.name;
     if (!body.sheet || !body.name) { cue('error'); $('fErr').textContent = ERR.need_name; return; }
+    if(!editing&&!/^\d{1,4}$/.test($('fQty').value||'0')){cue('error');$('fErr').textContent='数量は0〜9999の整数で入力してください';return}
     if(!tools.valid(body,editing)){cue('error');return;}
     const finishSound=beginCue();
     $('fCancel').disabled=true;busyBtn($('fOk'), true); $('fErr').textContent = '';
     try {
       if (editing) {
+        await checkRecord(editing);
         const j = await api(Object.assign({ action: 'edit', id: editing.id }, body));
         Object.assign(items.find(i => i.id === editing.id), j.item);
         toast('直しました（' + body.name + ' ' + body.spec + '）');
       } else {
+        const fresh=await checkRecord(null);
+        if(fresh.some(x=>x.sheet===body.sheet&&entry.equivalent(body.name,x.name)&&entry.specKey(x.spec)===entry.specKey(body.spec)))throw Error('duplicate');
         const j = await api(Object.assign({ action: 'add', qty: Math.max(0, Math.floor(Number($('fQty').value) || 0)) }, body));
         items.push(j.item); sortItems();
-        if (j.item.qty <= 0 && onlyHave) { onlyHave = false; $('have').setAttribute('aria-checked', false); }
+        if (j.item.qty <= 0 && onlyHave) { allMode(true); }
         toast('足しました（' + body.name + ' ' + body.spec + '）');
       }
       if(!editing){sheetFilter=body.sheet;$('q').value=''}
@@ -544,6 +717,7 @@ body.pending{padding-bottom:calc(220px + env(safe-area-inset-bottom))}
     $('fCancel').disabled=true;
     $('fDel').disabled = true;
     try {
+      await checkRecord(editing);
       await api({ action: 'remove', id: editing.id });
       const what = tidy(editing.name) + ' ' + tidy(editing.spec);
       items = items.filter(i => i.id !== editing.id);
@@ -646,23 +820,33 @@ body.pending{padding-bottom:calc(220px + env(safe-area-inset-bottom))}
     const b = e.target.closest('.chip'); if (b) { if(sheetFilter!==b.dataset.s)cue('select'); sheetFilter = b.dataset.s; chips(); animateNext = true; renderList(); }
   });
   $('q').addEventListener('input', () => view === 'list' && renderList());
-  $('have').addEventListener('click', () => { onlyHave = !onlyHave; cue(onlyHave?'on':'off'); $('have').setAttribute('aria-checked', onlyHave); animateNext = true; renderList(); });
-  $('undo').addEventListener('click', () => { const u = lastUndo; $('toast').classList.remove('on'); if (u) u(); });
+  $('have').addEventListener('click',toggleAll);
+  $('undo').addEventListener('click', () => { const u = lastUndo; lastUndo=null; $('toast').classList.remove('on'); if (u) u(); });
   $('tabList').addEventListener('click', () => { if(view!=='list')cue('slide'); view = 'list'; animateNext = true; $('tabList').setAttribute('aria-selected', true); $('tabLog').setAttribute('aria-selected', false); render(); });
   $('tabLog').addEventListener('click', () => { if(view!=='log')cue('slide'); view = 'log'; $('tabLog').setAttribute('aria-selected', true); $('tabList').setAttribute('aria-selected', false); render(); });
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && token && !editing && !sortDraft && !pending.size && !confirming) load(); });
 
   let ready=false;
   async function load() {
+    if(reading||sending||confirming||pending.size||busy.size||tools.opened()||sortDraft||$('sheet').classList.contains('on'))return;
+    const generation=++readGeneration;
+    reading=true;
     try {
       const j = await api({ action: 'list' });
+      uniqueRows(j.items);
+      if(generation!==readGeneration)return;
+      if(sending||pending.size||confirming||tools.opened()||$('sheet').classList.contains('on'))return;
       ready=true;items = j.items.sort((a, b) => a.order - b.order);
       $('me').textContent = j.me + ' さんとして記録します';
       render();
-    } catch (e) { ready=false;tools.access(false);$('main').innerHTML = '<p class="msg">' + esc(errText(e)) + '</p>'; }
+    } catch (e) {if(generation!==readGeneration)return;ready=false;tools.access(false);$('main').innerHTML='<p class="msg">'+esc(errText(e))+'</p><button type="button" id="retryList">もう一度読み込む</button>';$('retryList').onclick=()=>load()}
+    finally{if(generation===readGeneration)reading=false}
   }
 
   document.addEventListener('click',e=>{
+    if(e.target.closest('button'))prioritizeInput();
+    if(!ready && e.target.closest('#retryList'))return;
+    if((reading||sending||busy.size)&&!tools.opened()){e.stopImmediatePropagation();return}
     if(!ready || (pending.size && e.target.closest('.tabs,.ed,.sort,.addbtn'))){
       e.stopImmediatePropagation();if(ready)showConfirm();
     }
