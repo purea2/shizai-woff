@@ -6,13 +6,13 @@ function mountStockTools(ctx){
  const style=document.createElement('style')
  style.textContent=`
  [hidden]{display:none!important}
- #quick,.stockDialog,.quickSet,.bin,.sizePlus,#how,.qty{font-family:inherit}
+ #quick,.stockDialog,.quickSet,.bin,.sizePlus,.qty{font-family:inherit}
  #quick{display:grid;grid-template-columns:1.16fr 1fr;gap:8px;margin:12px 12px 2px}
- #quick button,.stockDialog button,.quickSet button,.sizePlus,#how,.bin{cursor:pointer;background:#fff;color:#153963;border:1px solid #c6d6eb;border-radius:10px;padding:9px;font:inherit;font-weight:700;min-height:42px;line-height:1.32}
+ #quick button,.stockDialog button,.quickSet button,.sizePlus,.bin{cursor:pointer;background:#fff;color:#153963;border:1px solid #c6d6eb;border-radius:10px;padding:9px;font:inherit;font-weight:700;min-height:42px;line-height:1.32}
  #quick button,.stockDialog button{display:flex;justify-content:center;align-items:center;gap:6px}
  #quick button{font-size:15px;min-height:46px}
  #quick svg,.stockDialog svg{width:21px;height:21px}
- #quick #talk,#helpTalk,#listen{background:#dcf7ef;color:#005c50;border-color:#8ad4c5}
+ #quick #talk,#listen{background:#dcf7ef;color:#005c50;border-color:#8ad4c5}
  #quick #camera{grid-column:1/-1;color:var(--blue)}
  #quick #new,.sizePlus,.stockDialog .primary,.stockDialog button[aria-pressed=true],.quickSet button[aria-pressed=true]{background:var(--blue);color:white;border-color:var(--blue)}
  #quick button:active,.stockDialog button:active,.sizePlus:active,.bin:active,.quickSet button:active{transform:scale(.97)}
@@ -24,23 +24,19 @@ function mountStockTools(ctx){
  .tag .row .bin{background:transparent;color:#ba3227;font-size:13px;border:none;padding:3px}
  .tag .ed{overflow-wrap:anywhere;min-width:0}.tag .row .b{width:100%}
  .tag .ed .who{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:11px}.tag .ed .pen{font-size:11px}
- #how{border-radius:50%;padding:0;width:31px;height:31px;min-height:0;flex:none;background:#ffffff15;color:white;border:2px solid white;font:700 21px Georgia,serif}
  header h1{display:flex;align-items:center;gap:9px}
  .stockDialog{margin:auto auto 0;box-sizing:border-box;background:white;border:0;border-radius:22px 22px 0 0;color:#162e49;width:min(100%,540px);max-width:100%;max-height:93vh;max-height:93dvh;overflow:auto;padding:16px 15px calc(18px + env(safe-area-inset-bottom));font-size:16px}
  .stockDialog::backdrop{background:#0b203a88}.stockDialog *{box-sizing:border-box}
- .stockDialog h3{font-size:19px;margin:0 auto 0 0}.stockDialog .top,.stockDialog .buttons,.stockDialog .lineup,.stockDialog #helpFooter,.quickSet{display:flex;align-items:center;gap:8px;margin:5px 0 13px}
- .stockDialog .buttons button,.stockDialog #helpFooter button{flex:1}
+ .stockDialog h3{font-size:19px;margin:0 auto 0 0}.stockDialog .top,.stockDialog .buttons,.stockDialog .lineup,.quickSet{display:flex;align-items:center;gap:8px;margin:5px 0 13px}
+ .stockDialog .buttons button{flex:1}
  .stockDialog .wide,#result button,#samples button{width:100%;margin:9px 0}
  .stockDialog .close{border:none;min-width:40px;font-size:21px}
  .stockDialog .muted,.stockDialog .place,#voiceStatus,#scanStatus,#orderPlace{font-size:13px;color:#485c76;margin:6px 0 13px;overflow-wrap:anywhere}
  .stockDialog input:not([type=checkbox]){width:100%;border:1px solid #b6cae2;border-radius:10px;padding:11px;font-size:16px;background:white;color:#132b44;min-width:0}
- .quickSet,#topics{flex-wrap:wrap;display:flex;gap:6px;margin:8px 0 12px}
- .quickSet button,#topics button{flex:auto;min-height:37px;font-size:14px;padding:6px 10px}
+ .quickSet{flex-wrap:wrap;display:flex;gap:6px;margin:8px 0 12px}
+ .quickSet button{flex:auto;min-height:37px;font-size:14px;padding:6px 10px}
  .stockDialog .preview{padding:14px;background:#edf5ff;border-radius:11px;margin:12px 0;font-size:19px;font-weight:bold}
  .stockDialog .bad,.stockDialog .issue{color:#ac2419}.stockDialog button:disabled{opacity:.48;cursor:default}
- #guideImg{width:100%;object-fit:contain;height:43vh;height:43dvh;display:block;margin:10px auto;background:#f3f7fb;border-radius:12px;cursor:zoom-in}
- #guideImg.zoom{height:auto;cursor:zoom-out}
- #helpTalk{padding:13px 6px;flex-wrap:wrap;gap:3px 14px;font-size:14px}#helpTalk b{font-size:17px;display:flex;align-items:center;gap:5px}
  #listen{padding:15px 34px;border-radius:32px;margin:14px auto;background:#087965;color:white;min-width:138px}
  #listen.live{background:#b53526;animation:micPulse 1.2s infinite}
  @keyframes micPulse{50%{box-shadow:0 0 0 7px #ffe7e5}}
@@ -52,12 +48,10 @@ function mountStockTools(ctx){
  `
  document.head.append(style)
  const mic='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="9" y="2" width="6" height="13" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v4M9 22h6"/></svg>'
- document.querySelector('header h1').insertAdjacentHTML('beforeend','<button id="how" type="button" aria-label="使い方" hidden>i</button>')
  $('chips').insertAdjacentHTML('beforebegin',`<div id="quick" hidden><button id="new">＋ 新しい資材</button><button id="talk">${mic}音声入力</button>${field?'<button id="camera">注文書を撮影</button>':''}</div>`)
  const popup=(id,title,body)=>document.body.insertAdjacentHTML('beforeend',`<dialog id="${id}" class="stockDialog" aria-labelledby="${id}Title"><div class="top"><h3 id="${id}Title">${title}</h3><button class="close" type="button" aria-label="閉じる">×</button></div>${body}</dialog>`)
  popup('batch','まとめて増減',`<div class="place"></div><p id="current"></p><div class="buttons"><button id="out">− 持ち出し</button><button id="in">＋ 補充</button></div><label for="amount" id="unit"></label><input id="amount" inputmode="numeric" maxlength="4" placeholder="数量を入力"><div class="preview" id="after"></div><div class="issue" role="alert"></div><div class="buttons"><button class="cancel">キャンセル</button><button id="saveQty" class="primary">確定する</button></div>`)
- popup('help','画面で見る使い方',`<div id="topics"></div><img id="guideImg" alt=""><div id="helpFooter"><button id="prev">‹ 前へ</button><span id="step"></span><button id="forward" class="primary">次へ ›</button></div><button id="helpTalk" class="wide"><span>全部めんどくさかったら！！</span><b>${mic}音声入力</b></button>`)
- popup('voice','音声入力',`<div class="place"></div><button id="listen">話す</button><div id="voiceStatus" role="status"></div><input id="heard" maxlength="160" aria-label="聞き取り結果を修正" placeholder="例　エルボ25Aを5個持ち出し"><div id="result" aria-live="polite"></div><div id="samples"><span class="muted">例を押して試す</span><button>エルボ50Aを10個追加</button><button>エルボ25Aを5個持ち出し</button><button>削除の方法を教えて</button></div><button class="wide" id="voiceGuide">使い方を見る</button>`)
+ popup('voice','音声入力',`<div class="place"></div><button id="listen">話す</button><div id="voiceStatus" role="status" aria-live="polite"></div><input id="heard" maxlength="160" aria-label="聞き取り結果を修正" placeholder="例　エルボ25Aを5個持ち出し"><div id="result" aria-live="polite"></div><div id="samples"><span class="muted">例を押して試す</span><button>エルボ50Aを10個追加</button><button>エルボ25Aを5個持ち出し</button><button>削除の方法を教えて</button></div><p class="speechPrivacy">ブラウザの音声認識を使います。音声が端末の認識サービスに送られる場合があります。</p>`)
  const norm=s=>String(s??'').normalize('NFKC').trim().toUpperCase().replace(/\s+/g,'')
  const spec=s=>norm(s).replace(/[＊*X]/g,'×').replace(/^0+(\d)/,'$1').replace(/^(\d+)$/,'$1A')
  const place=()=>ctx.place()+'　'+$('me').textContent
@@ -159,43 +153,95 @@ reduce:"M2 4h5l9 4h6v8h-6l-9 4H2ZM6 4v16m11-12v8",valve:"M2 7l10 5 10-5v10l-10-5
 
 function heading(x){const p=/エルボ|えるぼ/.test(x.name+x.sheet)?(/45/.test(x.name)?'angle':'elbow'):/チーズ|ティー/.test(x.name+x.sheet)?'tee':/ソケット/.test(x.name+x.sheet)?'socket':/レジューサ|異径/.test(x.name+x.sheet)?'reduce':/バルブ|弁/.test(x.name+x.sheet)?'valve':/配管|直管|鋼管|パイプ/.test(x.name+x.sheet)?'pipe':'box';return materialIcon(p,x.name)+esc(x.name)+'<button type="button" class="sizePlus" data-sizefor="'+esc(x.id)+'">＋ サイズ追加</button>'}
  const v=$('voice'), heard=$('heard'),result=$('result'),listen=$('listen')
- let recognition=null
- function stopVoice(){
-   const r=recognition;recognition=null
-   if(r){r.onresult=r.onend=r.onerror=null;try{r.abort()}catch{}}
-   listen.classList.remove('live');listen.innerHTML=mic+'話す';heard.disabled=false
- }
+ let recognition=null,watchdog=0,priorSpeech='',listening=false
  function status(t){$('voiceStatus').textContent=t}
- function keyboard(){status('下の欄を押してキーボードのマイクで話すか、文字で入力できます');heard.focus()}
- function openVoice(){
-   stopVoice();heard.value='';result.replaceChildren()
-   status('ブラウザの音声認識を使います。音声が端末の認識サービスに送られる場合があります。')
-   open('voice')
-   if(!(window.SpeechRecognition||window.webkitSpeechRecognition))keyboard()
+ function stopVoice(){
+   clearTimeout(watchdog)
+   const r=recognition;recognition=null;listening=false
+   if(r){
+     r.onresult=r.onstart=r.onaudiostart=r.onend=r.onerror=r.onnomatch=null
+     try{r.abort()}catch{}
+   }
+   listen.disabled=false;listen.classList.remove('live')
+   listen.innerHTML=mic+'もう一度話す'
+   heard.disabled=false
  }
- v.onclose=stopVoice
- $('talk').onclick=()=>guard(openVoice)
- $('voiceGuide').onclick=()=>{stopVoice();v.close();showGuide('音声入力')}
- $('samples').onclick=e=>{const b=e.target.closest('button');if(b){stopVoice();heard.value=b.textContent;voiceChoices()}}
- heard.oninput=voiceChoices
- listen.onclick=()=>{
-   if(recognition){try{recognition.stop()}catch{stopVoice();keyboard()}return}
+ function keyboard(reason,focus=false){
+   stopVoice()
+   if(!heard.value.trim()&&priorSpeech)heard.value=priorSpeech
+   if(heard.value.trim())voiceChoices()
+   status(reason+' 下の欄にキーボードのマイクか文字で入力できます。')
+   if(focus)heard.focus()
+ }
+ function startVoice(){
+   if(!v.open||recognition)return
    const Speech=window.SpeechRecognition||window.webkitSpeechRecognition
-   if(!Speech)return keyboard()
+   priorSpeech=heard.value
+   if(!Speech){keyboard('このブラウザでは自動で聞き取れません。',true);listen.hidden=true;return}
+   listen.hidden=false
+   let r,ending=false
+   const current=()=>r===recognition&&v.open
+   const after=(delay,fn)=>{clearTimeout(watchdog);watchdog=setTimeout(()=>{if(current())fn()},delay)}
+   const done=()=>{
+     if(!current())return
+     if(!heard.value.trim()){keyboard('聞き取れませんでした。もう一度話せます。');return}
+     stopVoice();status('品名・サイズ・個数を確認してください。');voiceChoices()
+   }
+   function finish(){
+     if(!current()||ending)return
+     ending=true;listen.disabled=true;listen.textContent='確認中…'
+     listen.classList.remove('live')
+     status('聞き取った内容を確認しています。')
+     after(3500,done)
+     try{r.stop()}catch{done()}
+   }
+   const live=()=>{
+     if(!current()||ending||listening)return
+     listening=true;status('聞き取り中です。話し終えたら「停止」を押します。')
+     after(20000,finish)
+   }
    try{
-     const r=recognition=new Speech()
-     r.lang='ja-JP';r.interimResults=false;r.continuous=false
+     r=recognition=new Speech()
+     r.lang='ja-JP';r.interimResults=true;r.continuous=false
+     r.onstart=live;r.onaudiostart=live
      r.onresult=e=>{
-       if(recognition!==r||!v.open)return
-       heard.value=e.results[0][0].transcript;status('聞き取った内容を確認してください');voiceChoices()
+       if(!current()||!e.results?.length)return
+       live()
+       const parts=Array.from(e.results)
+       const text=parts.map(p=>p[0]?.transcript||'').join('').trim()
+       if(text)heard.value=text.slice(0,160)
+       if(text&&parts.every(p=>p.isFinal!==false))done()
      }
-     r.onerror=()=>{if(recognition===r){stopVoice();keyboard()}}
-     r.onend=()=>{if(recognition===r){stopVoice();if(!heard.value)keyboard()}}
+     r.onerror=e=>{
+       if(!current())return
+       const reason={'not-allowed':'マイクの許可を確認してください。','service-not-allowed':'このブラウザでは音声認識が許可されていません。','audio-capture':'マイクが使えません。ほかのアプリで使用中か確認してください。','network':'音声認識に接続できません。通信を確認してください。','no-speech':'声が聞こえませんでした。もう一度話せます。','language-not-supported':'この端末では日本語の音声認識が使えません。'}
+       if(ending&&heard.value.trim())done()
+       else keyboard(reason[e.error]||'聞き取りが止まりました。もう一度話せます。')
+     }
+     r.onnomatch=r.onend=done
      heard.value='';heard.disabled=true;result.replaceChildren()
-     listen.textContent='■ 停止';listen.classList.add('live');window.StockSnd?.stop?.();status('話し終えたら停止してください')
+     listen.classList.add('live');listen.textContent='■ 停止'
+     status('マイクを準備中です。許可を求められたら「許可」を押してください。')
+     after(15000,()=>keyboard('マイクが起動しませんでした。許可設定を確認してください。'))
+     listen.onclick=()=>{if(recognition){finish();cue('press')}else{cue('press');startVoice()}}
      r.start()
-   }catch{stopVoice();keyboard()}
+   }catch{keyboard('マイクを開始できませんでした。')}
  }
+ function openVoice(){
+   stopVoice();priorSpeech='';heard.value='';result.replaceChildren()
+   open('voice')
+   startVoice()
+ }
+ v.onclose=()=>{if(!v.open)stopVoice()}
+ v.addEventListener('cancel',stopVoice)
+ document.addEventListener('visibilitychange',()=>{
+   if(document.hidden&&recognition)keyboard('画面を離れたため聞き取りを止めました。')
+ })
+ window.addEventListener('pagehide',stopVoice)
+ $('talk').onclick=()=>guard(openVoice)
+ $('samples').onclick=e=>{const b=e.target.closest('button');if(b){stopVoice();status('入力例です。品名・サイズ・個数を確認してください。');heard.value=b.textContent;voiceChoices()}}
+ heard.oninput=voiceChoices
+ listen.onclick=()=>{cue('press');startVoice()}
  function canon(s){
   return norm(s).replace(/[、。!！?？,]/g,'').replace(/え[るー]ぼー?|エルボー|エルボウ/g,'エルボ')
     .replace(/そけっと/g,'ソケット').replace(/ちーず/g,'チーズ').replace(/エー|えー|エイ/g,'A')
@@ -215,8 +261,8 @@ function tip(t){const p=document.createElement('p');p.textContent=t;result.appen
    result.replaceChildren();
   let s=canon(heard.value);if(!s)return;
   if(/方法|どうす|どうや|どこ|やり方|仕方|使い方|わから|分から|教え|できな|出来な|手順|消し方|足し方|入れ方|増やし方|減らし方|ヘルプ|戻し方|分かん|わかん/.test(s)){
-    const guide=field&&/注文書|入荷|撮影/.test(s)?'注文書':/削除|消|外す/.test(s)?'削除':/戻し|取り消/.test(s)?'取り消し':/サイズ/.test(s)?'サイズ追加':/音声|マイク/.test(s)?'音声入力':/0個|ゼロ/.test(s)&&!field?'0個も見る':/持ち|減ら|まとめ|補充|増や/.test(s)?'まとめて増減':'新規登録';
-    offer('画像で見る　'+guide,()=>showGuide(guide),'primary');return;
+    const text=heard.value.trim()
+    offer('質問する',()=>openSupport(text),'primary');return;
   }
   const del=/削除|消し|消す|消せ|外し|外す|管理をやめ|登録解除/.test(s);
   const out=/持[ちっ]?出|持って[い行く]|出庫|減ら|使[っう]|マイナス|使用/.test(s);
@@ -271,47 +317,46 @@ function tip(t){const p=document.createElement('p');p.textContent=t;result.appen
    if(name)offer('＋ 新しく登録',()=>draft(null,size,qty,name))
  }
 
- const topics={'新規登録':['new','register'],'サイズ追加':['size','select'],'削除':['trash','del'],'音声入力':['mic','speak','ask'],'まとめて増減':['qty','bulk'],'取り消し':['undo']}
- if(field)topics['注文書']=['camera','order','lines','confirm']
- else topics['0個も見る']=['zero']
- let topic,step
- function paintGuide(){
-   const flow=topics[topic]
-   $('topics').innerHTML=Object.keys(topics).filter(t=>t!=='音声入力').map(t=>'<button aria-pressed="'+(t===topic)+'">'+t+'</button>').join('')
-   $('guideImg').classList.remove('zoom')
-   $('guideImg').src=(field?'/guide/':'guide/')+flow[step]+'.png'
-   $('guideImg').alt=topic+'　手順 '+(step+1)
-   $('prev').disabled=!step;$('step').textContent=(step+1)+' / '+flow.length
-   $('forward').textContent=step===flow.length-1?'閉じる':'次へ ›'
-   $('help').scrollTop=0
- }
- function showGuide(t){
-   topic=topics[t]?t:'新規登録';step=0;paintGuide();open('help')
- }
- $('topics').onclick=e=>{if(e.target.closest('button')){if(topic!==e.target.textContent||step)cue('select');topic=e.target.textContent;step=0;paintGuide()}}
- $('prev').onclick=()=>{step--;paintGuide();cue('slide')}
- $('forward').onclick=()=>{if(step>=topics[topic].length-1){$('help').close();cue('back')}else{step++;paintGuide();cue('slide')}}
- $('guideImg').onclick=()=>$('guideImg').classList.toggle('zoom')
- $('how').onclick=()=>guard(()=>showGuide(ctx.view()==='log'?'取り消し':'新規登録'))
- $('helpTalk').onclick=()=>{$('help').close();guard(openVoice)}
-
- // 解決した相談は送らない。操作方法は登録済みの画像だけを表示する。
+ // まずその場で答え、送信は内容の確認後だけ。
  style.textContent+=`
- #supportOpen{display:block;margin:12px auto 8px;border:0;background:transparent;color:#175588;font-family:inherit;font-weight:700;font-size:15px;min-height:42px;text-decoration:underline;text-underline-offset:4px}
+.sw{display:flex;align-items:center;gap:8px}
+.sw .track{flex:none;position:relative;width:34px;height:20px;border-radius:10px;background:#ffffff55;transition:background-color .2s}
+.sw .knob{position:absolute;top:2px;left:2px;width:16px;height:16px;border-radius:50%;background:#fff;box-shadow:0 1px 2px #0003;transition:transform .25s var(--spring)}
+.sw[aria-checked=true] .track{background:#1d5fa8}
+.sw[aria-checked=true] .knob{transform:translateX(14px)}
+
+ header .titleRow,header .metaRow{display:flex;gap:6px;align-items:center;justify-content:space-between}
+ header .titleRow h1{display:flex;align-items:center;margin:0;gap:6px;flex:1;font-size:clamp(15px,4.4vw,18px);letter-spacing:.01em}
+ header .titleRow h1 #sndOpen{margin-left:auto;width:38px;height:38px;flex-shrink:0}
+ header .titleRow #infoOpen:not([hidden]){border:0;padding:0;color:#fff;background:none;display:grid;place-items:center;cursor:pointer;min-width:40px;min-height:40px}
+ header .titleRow #infoOpen svg{width:37px;height:37px}
+ header .metaRow .me{overflow-wrap:anywhere;font-size:13px}
+ header .metaRow{min-height:0;margin:2px 0 0}
+ header .tools input{min-width:0}
+ #have:not([hidden]){min-height:38px;flex:none;border:1px solid #ffffff82;padding:4px 10px;font:inherit;font-weight:600;font-size:14px;border-radius:12px;cursor:pointer;color:#fff;background:transparent}
+ #have[aria-checked=true]:not([hidden]){background:white;color:#175da7}
+ header #infoOpen[hidden],header #have[hidden]{display:none!important}
+ #infoMenu #homeGuide{margin:2px 0 10px}
+ #infoMenu #supportOpen{margin:0 0 4px;min-height:48px}
+ #infoMenu #homeDone{display:block;margin:8px auto 0;text-decoration:none}
+ #infoMenu #homeDone[hidden]{display:none!important}
+ #voice .speechPrivacy{font-size:12px;line-height:1.4;color:#51647c;margin:12px 0 0}
+
  #support .buttons button{font-size:15px;min-height:43px}
  #support textarea{width:100%;font:inherit;line-height:1.55;min-height:96px;color:#173450;border:1px solid #a7bdd2;border-radius:10px;padding:12px;resize:vertical}
  #suggestion,#reviewText{white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.55;background:#edf5ff;padding:13px;border-radius:11px;margin:10px 0}
  #supportMessage{font-weight:700;color:#085d53}#support .issue{font-size:14px}
  #suggestion{font-size:15px}
  `
- $('chips').insertAdjacentHTML('beforebegin','<button id="supportOpen" type="button" hidden>困った・改善を伝える</button>')
+ popup('infoMenu','ご案内','<button id="supportOpen" class="wide" type="button">困った・改善を伝える</button>')
+ $('infoOpen').onclick=()=>guard(()=>open('infoMenu'))
  popup('support','困った・改善を伝える',`
   <div class="place"></div>
   <div id="supportDraft">
    <div class="buttons"><button id="question" aria-pressed="true">使い方の質問</button><button id="suggest" aria-pressed="false">改善してほしい</button></div>
    <label for="questionBody" class="muted">困ったことを入力してください。キーボードのマイクも使えます。</label>
    <textarea id="questionBody" maxlength="600" placeholder="例　数を間違えた。元に戻すには？"></textarea>
-   <div id="suggestion" hidden></div><button class="wide" id="supportGuide" hidden>操作を画像で見る</button>
+   <div id="suggestion" hidden></div>
    <button class="wide" id="resolved" hidden>解決したので閉じる</button>
    <button class="wide primary" id="previewMessage" disabled>とわさんに送る内容を確認</button>
   </div>
@@ -325,25 +370,26 @@ function tip(t){const p=document.createElement('p');p.textContent=t;result.appen
   <button id="supportDone" class="wide primary" hidden>閉じる</button>`)
  const support=$('support'),question=$('questionBody')
  const answers=[
-  [/間違|まちが|元に戻|取消|取り消|やり直|もどし/,'取り消し','「最近の記録」で該当する増減の「戻す」を押し、内容を確認してもう一度押します。削除した行は新規登録してください。'],
-  [/消した行|消した資材|消してしま|消えた|削除済/,'新規登録','「最近の記録」で削除時の品名と残数を確認し、「新しい資材」から登録し直してください。'],
-  [/注文|撮影|写真|一括|一気|読[みめ]取/ ,field?'注文書':'まとめて増減',field?'「注文書を撮影」から写真を選びます。品名・サイズ・数量を確かめ、届いた行だけ選んで「入荷を確認」を押します。':'注文書の取り込みは現場版にあります。倉庫は在庫数を押して補充できます。'],
-  [/マイク|音声|話す|聞き取/,'音声入力','「音声入力」で「話す」を押し、品名・サイズ・個数・操作を伝えます。使えない時は入力欄を押してキーボードのマイクを使えます。'],
-  [/消す|削除|消したい|いらない/,'削除','行ごと消す場合は右の「削除」を押し、残数を確認します。数だけ減らす場合は在庫の数字を押して「持ち出し」を選びます。'],
-  [/サイズ|規格|口径/,'サイズ追加','品名の右にある「サイズ追加」を押し、規格と数量を入力します。登録済みなら在庫数を押して補充します。'],
-  [/現場.*(追加|切替|変え|切り替え|選ぶ|違う)/,null,'使いたい現場のLINEグループにある専用リンクから開いてください。新しい現場の登録は、とわさんに現場名をお知らせください。'],
-  [/誰が|だれが|名前.*(登録|入力|変更|確認)|記録.*名前/,null,field?'現場の専用リンクから開くと、現場と名前は自動で入ります。変更した人は「最近の記録」で見られます。':'名前はLINE WORKSから自動で入ります。変更した人は「最近の記録」で見られます。'],
-  [/ゼロ|0個|在庫なし|見つから|表示され/ ,field?'新規登録':'0個も見る',field?'検索欄を空にして「すべて」を押してください。数量が0でも表示されます。':'検索を消して「あるものだけ」をオフにすると、0個の資材も見られます。'],
-  [/新規|登録|新しい|資材を足/,'新規登録','在庫画面の「新しい資材」を押し、種類・品名・規格と初期数量を入力します。'],
-  [/持ち出|減ら|足し|補充|まとめて|増や|数量|何個/,'まとめて増減','在庫の数字を押し、「持ち出し」か「補充」を選んで数量を入力します。変更後の数を見てから確定します。'],
+  [/ログイン|認証/,'ログイン中はそのまま在庫が開きます。初回や期限切れのときは本人確認が必要です。'],
+  [/ホーム画面|ショートカット/,'右上のⓘにある「ホーム画面に追加」から追加できます。追加済みの場合は表示されません。'],
+  [/間違|まちが|元に戻|取消|取り消|やり直|もどし/,'「最近の記録」で該当する増減の「戻す」を押し、内容を確認してもう一度押します。削除した行は新規登録してください。'],
+  [/消した行|消した資材|消してしま|消えた|削除済/,'「最近の記録」で削除時の品名と残数を確認し、「新しい資材」から登録し直してください。'],
+  [/注文|撮影|写真|一括|一気|読[みめ]取/ ,field?'「注文書を撮影」から写真を選びます。品名・サイズ・数量を確かめ、届いた行だけ選んで「入荷を確認」を押します。':'注文書の取り込みは現場版にあります。倉庫は在庫数を押して補充できます。'],
+  [/マイク|音声|話す|聞き取/,'「音声入力」を押すと聞き取りが始まります。許可を求められたら許可して、品名・サイズ・個数・操作を話してください。反応しないときはキーボードのマイクを使えます。'],
+  [/消す|削除|消したい|いらない/,'行ごと消す場合は右の「削除」を押し、残数を確認します。数だけ減らす場合は在庫の数字を押して「持ち出し」を選びます。'],
+  [/サイズ|規格|口径/,'品名の右にある「サイズ追加」を押し、規格と数量を入力します。登録済みなら在庫数を押して補充します。'],
+  [/現場.*(追加|切替|変え|切り替え|選ぶ|違う)/,'使いたい現場のLINEグループにある専用リンクから開いてください。新しい現場の登録は、とわさんに現場名をお知らせください。'],
+  [/誰が|だれが|名前.*(登録|入力|変更|確認)|記録.*名前/,field?'現場の専用リンクから開くと、現場と名前は自動で入ります。変更した人は「最近の記録」で見られます。':'名前はLINE WORKSから自動で入ります。変更した人は「最近の記録」で見られます。'],
+  [/ゼロ|0個|在庫なし|見つから|表示され/ ,'検索を消して「あるものだけ」をオフにすると、0個の資材も見られます。'],
+  [/新規|登録|新しい|資材を足/,'在庫画面の「新しい資材」を押し、種類・品名・規格と初期数量を入力します。'],
+  [/持ち出|減ら|足し|補充|まとめて|増や|数量|何個/,'在庫の数字を押し、「持ち出し」か「補充」を選んで数量を入力します。変更後の数を見てから確定します。'],
  ]
- let kind='質問',helpKey='',ticket='',savedText=''
+ let kind='質問',ticket='',savedText=''
  const alert=s=>support.querySelector('.issue').textContent=s
  function suggest(){
    const s=question.value.trim(),match=kind==='質問'&&s&&answers.find(a=>a[0].test(norm(s)))
-   helpKey=match?.[1]||''
-   $('suggestion').textContent=match?.[2]||'下のボタンから、とわさんに相談する内容を確認できます。'
-   $('suggestion').hidden=!s||kind!=='質問';$('supportGuide').hidden=!helpKey;$('resolved').hidden=!match
+   $('suggestion').textContent=match?.[1]||'下のボタンから、とわさんに相談する内容を確認できます。'
+   $('suggestion').hidden=!s||kind!=='質問';$('resolved').hidden=!match
    $('previewMessage').disabled=!s
    $('question').setAttribute('aria-pressed',kind==='質問');$('suggest').setAttribute('aria-pressed',kind!=='質問')
    question.placeholder=kind==='質問'?'例　数を間違えた。元に戻すには？':'例　よく使う資材を上に固定したい'
@@ -360,15 +406,10 @@ function tip(t){const p=document.createElement('p');p.textContent=t;result.appen
  question.oninput=suggest
  $('resolved').onclick=()=>support.close()
  $('supportDone').onclick=()=>support.close()
- $('supportGuide').onclick=()=>showGuide(helpKey)
- $('helpTitle').insertAdjacentHTML('afterend','<button id="askFromHelp" type="button" style="font-size:13px;min-height:36px;padding:6px">質問・改善</button>')
- $('askFromHelp').onclick=()=>{
-   $('help').close()
-   if(!support.open)$('supportOpen').click()
- }
- $('supportOpen').onclick=()=>guard(()=>{
-    kind='質問';ticket='';savedText='';question.value='';$('supportMessage').textContent='';$('supportDone').hidden=true;draftMode();open('support')
- })
+ $('supportOpen').onclick=()=>{$('infoMenu').close();openSupport('')}
+ function openSupport(text){guard(()=>{
+    kind='質問';ticket='';savedText='';question.value=text;$('supportMessage').textContent='';$('supportDone').hidden=true;draftMode();open('support')
+ })}
  $('previewMessage').onclick=()=>{
    const text=question.value.trim();if(!text)return
    if(kind+'\n'+text!==savedText){ticket=crypto.randomUUID();savedText=kind+'\n'+text}
@@ -380,7 +421,7 @@ function tip(t){const p=document.createElement('p');p.textContent=t;result.appen
    const text=$('reviewText').textContent
    try{
      await navigator.clipboard.writeText(text)
-     if(support.open&&text===$('reviewText').textContent){cue('select');alert('コピーしました。LINE WORKSの個人トークに貼り付けてください。')}
+     if(support.open&&text===$('reviewText').textContent){alert('コピーしました。LINE WORKSの個人トークに貼り付けてください。')}
    }catch{
      if(!support.open||text!==$('reviewText').textContent)return
      draftMode();question.focus();question.select();alert('選択した文章を長押ししてコピーしてください。')
@@ -406,8 +447,8 @@ function tip(t){const p=document.createElement('p');p.textContent=t;result.appen
  const dialogs=[...document.querySelectorAll('dialog.stockDialog')]
  for(const d of dialogs){
    d.oncancel=e=>{if(saving||d.dataset.saving)e.preventDefault();else cue('back')}
-   d.querySelectorAll('.close,.cancel').forEach(b=>b.onclick=()=>{if(!saving&&!d.dataset.saving){d.close();cue('back')}})
+   d.querySelectorAll('.close,.cancel').forEach(b=>b.onclick=()=>{if(!saving&&!d.dataset.saving){if(d===v)stopVoice();d.close();cue('back')}})
  }
- return {valid,heading,opened:()=>dialogs.some(d=>d.open),close:()=>dialogs.forEach(d=>d.close()),
-   access(ok,list){$('quick').hidden=!(ok&&list);$('how').hidden=!ok;$('supportOpen').hidden=!ok;home?.access(ok,list);sound?.(ok)}}
+ return {valid,heading,opened:()=>dialogs.some(d=>d.open),close:()=>{stopVoice();dialogs.forEach(d=>d.close())},
+   access(ok,list){$('quick').hidden=!(ok&&list);$('infoOpen').hidden=!ok;$('have').hidden=!(ok&&list);home?.access(ok,list);sound?.(ok)}}
 }

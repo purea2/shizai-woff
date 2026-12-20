@@ -3,11 +3,11 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>資材の増減</title>
+<title>小田原営業所倉庫</title>
 <meta name="theme-color" content="#1d5fa8">
 <link rel="apple-touch-icon" href="./app-192.png?c=1">
 <link rel="manifest" href="./home.webmanifest">
-<script src="./home.js?c=1"></script>
+<script src="./home.js?c=3"></script>
 <style>
 /* VOICE 倉庫の棚の前で、片手で数を直す道具。静かで大きく、押し間違えにくい
    IDEA  倉庫の棚札（品名の札に、規格ごとの数が並ぶ）
@@ -150,11 +150,10 @@ body.pending{padding-bottom:calc(220px + env(safe-area-inset-bottom))}
 </head>
 <body>
 <header>
-  <h1>資材の増減（小田原営業所 倉庫）</h1>
-  <div class="me" id="me">読み込み中…</div>
+  <div class="titleRow"><h1>小田原営業所倉庫</h1><button type="button" id="infoOpen" aria-label="案内とお問い合わせ" aria-haspopup="dialog" hidden><svg aria-hidden="true" viewBox="0 0 36 36" fill="none"><circle cx="18" cy="18" r="16" stroke="currentColor" stroke-width="2"/><circle cx="18" cy="10.8" r="2" fill="currentColor"/><path d="M15 16h3v10m-3 0h6" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/></svg></button></div>
+  <div class="metaRow"><div class="me" id="me">読み込み中…</div><button id="have" class="sw" type="button" role="switch" aria-checked="true" hidden><span class="track"><span class="knob"></span></span>あるものだけ</button></div>
   <div class="tools">
     <input id="q" type="search" placeholder="品名・規格で探す" aria-label="探す">
-    <button id="have" class="sw" type="button" role="switch" aria-checked="true"><span class="track"><span class="knob"></span></span>あるものだけ</button>
   </div>
 </header>
 <div class="tabs" role="tablist">
@@ -204,8 +203,9 @@ body.pending{padding-bottom:calc(220px + env(safe-area-inset-bottom))}
 
 <script charset="utf-8" src="https://static.worksmobile.net/static/wm/woff/edge/3.7.4/sdk.js"></script>
 <script src="config.js"></script>
-<script src="materials.js"></script>
-<script src="snd.js"></script>
+<script src="materials.js?c=3"></script>
+<script src="snd.js?c=3"></script>
+<script src="lessons.js?c=3"></script>
 <script>
 {
   const $ = id => document.getElementById(id);
@@ -233,7 +233,7 @@ body.pending{padding-bottom:calc(220px + env(safe-area-inset-bottom))}
     cue, beginCue,
     field:false, $, esc, tidy, toast, hideToast, openForm, label, errText,
     items:()=>items, view:()=>view, sheet:()=>sheetFilter, newType:()=>NEW, support:api,
-    place:()=>'小田原営業所　倉庫',
+    place:()=>'小田原営業所倉庫',
     guard(){
       if(pending.size){showConfirm();return false}
       if(!ready || confirming || busy.size ||  $('sheet').classList.contains('on') || sortDraft){
@@ -252,6 +252,30 @@ body.pending{padding-bottom:calc(220px + env(safe-area-inset-bottom))}
     },
 
   });
+
+  if(window.mountStockLessons){
+    const lessons=window.mountStockLessons({
+      valid:()=>ready&&!!token&&!pending.size&&!busy.size&&!confirming&&!sortDraft&&!$('sheet').classList.contains('on'),
+      blocked:()=>pending.size?showConfirm():toast('処理が終わってから操作してください',null,true),
+      works:true,warehouse:true,direct:false,mode:'ready',cue,home:()=>'warehouse',admin:()=>false,
+      async movie(n,signal){
+        if(!ready||![1,2,5].includes(n)||!token)throw Error('not_signed_in');
+        const value=woff.getAccessToken();
+        if(!value)throw Error('not_signed_in');
+        const res=await fetch('https://gora-stock-693afd.delibage2.chatgpt.site/lessons/warehouse/'+n,{
+          method:'POST',headers:{Authorization:'Bearer '+value},credentials:'omit',
+          referrerPolicy:'no-referrer',cache:'no-store',redirect:'error',signal
+        });
+        if(!ready||signal.aborted)throw Error('unavailable');
+        if(!res.ok)throw Error([401,403].includes(res.status)?'not_signed_in':'unavailable');
+        return res;
+      }
+    });
+    const prior={...tools};
+    tools.opened=()=>lessons.opened()||prior.opened();
+    tools.close=()=>{lessons.close();prior.close()};
+    tools.access=(ok,list)=>{prior.access(ok,list);lessons.access(ok)};
+  }
 
   function chips() {
     const sheets = [...new Set(items.map(x => x.sheet))];

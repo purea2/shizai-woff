@@ -21,15 +21,13 @@
  #homeBar,#homeRetry{margin:10px 12px 0}
  #homeBar{border:1px solid #b9d6ee;border-radius:14px;background:#f1f8ff;padding:10px 12px;color:#153963}
  #homeBar[hidden],#homeGuide[hidden],#homeDone[hidden],#homeRetry[hidden],#homeInfo [hidden],#stockLessons #homeMovie[hidden]{display:none!important}
- #homeBar .homeIntro{display:flex;align-items:center;gap:10px;font-size:1rem;font-weight:700;line-height:1.35;margin-bottom:8px}
- #homeBar img,#homeMovie img,#homeGuide img,#homeRetry img{border-radius:22%;box-shadow:0 0 0 1px #19416a22;flex:none}
  #homeBar .homeActions{display:flex;align-items:stretch;gap:6px}
  #homeBar button,#homeRetry button,#homeGuide,#stockLessons #homeMovie{font:inherit;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:7px;min-height:44px;background:none;color:#215987;border:0;font-size:.94rem;font-weight:700;border-radius:10px}
  #homeBar #addHome{background:#175da7;color:white;padding:8px;flex:1}
  #homeBar #homeLater{font-size:.88rem;white-space:nowrap;padding:0 5px}
  #homeBar button:active,#homeRetry button:active,#homeGuide:active{opacity:.7}
  #homeGuide,#homeRetry button,#stockLessons #homeMovie{width:100%;border:1px solid #c4d9ed;background:#fff;margin:0 0 8px}
- #homeDone{font-size:.875rem;border:0;padding:6px 8px;min-height:40px;color:#36577a;text-decoration:underline;margin:-6px auto 6px;background:none}
+ #supportDraft #homeGuide{margin:14px 0 4px}#homeDone{font-size:.875rem;border:0;padding:6px 8px;min-height:40px;color:#36577a;text-decoration:underline;margin:-6px auto 6px;background:none}
  #stockLessons #homeMovie{width:calc(100% - 24px);margin:10px 12px 0}
  #homeInfo p{font-size:1rem;color:#375473;line-height:1.55}
  #homeInfo .wide{margin:8px 0 0}
@@ -46,11 +44,75 @@
  @media(max-width:360px){#homeBar{padding:9px}#homeBar #addHome{font-size:.88rem;padding:5px}#homeBar #homeLater{padding:0 2px}.homeWalk li{gap:7px;padding:12px 8px}}
  `
  document.head.append(style)
- const steps=()=>'<ol class="homeWalk">'+[
-   [apple?share:dots,apple?'「共有」をタップ':'右上のメニューを開く'],
-   [plus,'ホーム画面に追加'],
-   [tick,apple?'「追加」をタップ':'追加／インストール']
- ].map(([svg,t],i)=>'<li><span>'+(i+1)+'</span>'+svg+t+'</li>').join('')+'</ol><p>'+(apple?'共有が見えないときは「…」から。':'「アプリをインストール」と表示されることもあります。')+'</p>'
+ // iPhoneのブラウザは見分けられないことがあるので、利用者も選び直せるようにする。
+ const browserStyle=document.createElement('style')
+ browserStyle.textContent=`
+ .homeBrowser{font:inherit;color:#183d65;line-height:1.45}
+ .homeBrowser .homePick{display:flex;gap:4px;margin:5px 0 12px;border-radius:12px;background:#eaf1f9;padding:4px}
+ .homeBrowser .homePick button{font:inherit;font-weight:700;font-size:15px;flex:1;background:none;color:#294d70;min-height:44px;border:0;border-radius:9px;padding:7px 2px;cursor:pointer}
+ .homeBrowser .homePick button[aria-pressed=true]{background:#175da7;color:white}
+ .homeBrowser .homeWalk li{gap:9px;padding:11px 9px}
+ .homeBrowser .homeWalk small,.homeBrowser .homeNote{display:block;font-size:14px;line-height:1.45;font-weight:400;color:#385673;margin:4px 0 0}
+ .homeBrowser .homeWalk strong{font-weight:700}
+ .homeBrowser .homeWalk div{flex:1;min-width:0}
+ .homeBrowser .homeCopy{border:none;border-radius:10px;display:block;background:#175da7;color:white;min-height:50px;font:inherit;font-weight:700;margin:10px auto;padding:10px;width:100%;cursor:pointer}
+ .homeBrowser .homeAddress{box-sizing:border-box;padding:9px;width:100%;font-size:16px;border:1px solid #a5bbd4;border-radius:6px}
+ .homeBrowser .homeExplain{font-weight:700;margin:10px 0}
+ .homeBrowser .homeStatus:not(:empty){margin:8px 0;padding:9px;background:#e5f6ed;color:#154734;border-radius:10px}
+ .homeBrowser details{margin:12px 0 0;font-size:15px}
+ .homeBrowser summary{padding:9px 0;color:#145da4;cursor:pointer;font-weight:bold}
+ .homeBrowser .homeCaption{font-size:14px;color:#435f7e}
+ `
+ document.head.append(browserStyle)
+ function walkthrough(panel,t,failed=false){
+   const android=/Android/i.test(navigator.userAgent)
+   const row=entries=>'<ol class="homeWalk">'+entries.map(([svg,label,hint],i)=>'<li><span>'+(i+1)+'</span>'+svg+'<div><strong>'+label+'</strong>'+(hint?'<small>'+hint+'</small>':'')+'</div></li>').join('')+'</ol>'
+   const copyBlock=app=>'<button class="homeCopy" type="button">'+app+'用のリンクをコピー</button><input readonly class="homeAddress" aria-label="ホーム画面追加用リンク" hidden><div class="homeStatus" role="status"></div><div class="homeNote">'+app+'を開き、アドレス欄を長押しして貼り付けると、追加の手順が開きます。</div>'
+   const iosSteps=chrome=>row([
+     [share,'共有を押す',chrome?'アドレス欄の右にある、上向き矢印のマークです。':'四角から上向きの矢印が出たマークです。見えなければ「…」かページメニューを開きます。'],
+     [plus,'ホーム画面に追加','メニューを上にスワイプして探します。「お気に入りに追加」はブラウザ内の保存です。'],
+     [tick,'「追加」を押す','「Webアプリとして開く」があればオンにします。']
+   ])
+   function content(id){
+     if(failed)return '<div class="homeExplain">ブラウザを開けませんでした。</div>'+copyBlock(apple?'Safari':'Chrome')
+     if(apple){
+       if(id==='brave')return '<div class="homeExplain">Braveで「ホーム画面に追加」が見つからないときは、Safariを使います。</div><div class="homeNote">「お気に入りに追加」では、ホーム画面にアイコンは出ません。</div>'+copyBlock('Safari')+'<details><summary>Safariを開いたあとの手順</summary>'+iosSteps(false)+'</details>'
+       return iosSteps(id==='chrome')+'<details><summary>「ホーム画面に追加」が見当たらない</summary><div class="homeNote">共有メニューを一番下まで見て、「アクションを編集」があれば開きます。「ホーム画面に追加」の横の＋を押して、共有メニューに戻ります。</div>'+(id==='chrome'?copyBlock('Safari'):'<div class="homeNote">Braveをお使いなら、上の「Brave」を選んでください。</div>')+'</details>'
+     }
+     return row([[dots,'メニューを開く',android?'アドレス欄の近くや画面の端で「︙」を探します。':'スマホでは「︙」や「…」が目印です。'],
+       [plus,'ホーム画面に追加','「アプリをインストール」や「インストールしてショートカットを作成」と表示されることもあります。'],
+       [tick,'追加・インストール','「ショートカットを作成」が出たら選び、「追加」を押します。']])+
+       '<details><summary>追加の項目がないとき</summary><div class="homeNote">お気に入りはブラウザ内の保存です。AndroidではChromeでもお試しください。</div>'+copyBlock('Chrome')+'</details>'
+   }
+   const pick=apple&&!failed
+   panel.innerHTML='<div class="homeBrowser">'+(pick?'<div class="homeCaption">今開いているブラウザを選べます</div><div class="homePick" role="group" aria-label="ブラウザ"><button type="button" data-view="safari">Safari</button><button type="button" data-view="chrome">Chrome</button><button type="button" data-view="brave">Brave</button></div>':'')+'<div class="homePath"></div></div>'
+   const pickers=panel.querySelectorAll('[data-view]'),path=panel.querySelector('.homePath')
+   let manual=false
+   function choose(id){
+     for(const b of pickers)b.setAttribute('aria-pressed',String(id===b.dataset.view))
+     path.innerHTML=content(id)
+     const copy=path.querySelector('.homeCopy')
+     if(copy)copy.onclick=async()=>{
+       const note=path.querySelector('.homeStatus'),input=path.querySelector('.homeAddress')
+       // 共有するのは登録用の固定URLのみ。現在のURLにある認証用の値を含めない。
+       try{
+         await navigator.clipboard.writeText(t.url)
+         input.hidden=true
+         note.textContent='コピーしました。次は'+(apple?'Safari':'Chrome')+'を開きます。'
+       }catch{
+         input.value=t.url;input.hidden=false
+         input.focus();input.select();input.setSelectionRange(0,input.value.length)
+         note.textContent='上のリンクを長押ししてコピーしてください。'
+       }
+     }
+   }
+   for(const b of pickers)b.onclick=()=>{manual=true;choose(b.dataset.view)}
+   choose(/CriOS/i.test(navigator.userAgent)?'chrome':/Brave/i.test(navigator.userAgent)?'brave':'safari')
+   if(pick)try{
+     Promise.resolve(navigator.brave?.isBrave?.()).then(ok=>{if(ok&&!manual&&path.isConnected)choose('brave')}).catch(()=>{})
+   }catch{}
+ }
+
  function target(field,works,site){
    const base=field?new URL(works?'/works/':'/',location.origin):new URL('./',location.href)
    if(field&&site)base.searchParams.set('site',site)
@@ -93,11 +155,11 @@
      const panel=document.getElementById('shortcutPanel')
      document.getElementById('goStock').href=t.base.href
      changed=()=>{
-       if(added){panel.innerHTML='<p>追加済みです。次からは青いCマークをタップ。</p>';return}
+       if(added){panel.innerHTML='<p>ホーム画面に追加済みです。</p>';return}
        if(pending){
          panel.innerHTML='<button type="button" class="primary">ホーム画面に追加</button>'
          panel.querySelector('button').onclick=()=>ask(installed,()=>{},()=>{})
-       }else panel.innerHTML=steps()
+       }else walkthrough(panel,t)
      }
      changed()
      detect(t).then(ok=>{if(ok)installed()})
@@ -108,10 +170,10 @@
    const {$,field}=ctx
    const sdk=()=>field&&!ctx.works?window.liff:window.woff
    const embedded=()=>{try{return !!sdk()?.isInClient?.()}catch{return true}}
-   const logo=n=>'<img width="'+n+'" height="'+n+'" alt="" src="'+(field?'/':'./')+'app-192.png?c=1">'
-   const label=logo(26)+'ホーム画面に追加'
-   $('quick').insertAdjacentHTML('beforebegin','<section id="homeBar" aria-label="資材管理の起動" hidden><div class="homeIntro">'+logo(40)+'次からはCマークで起動</div><div class="homeActions"><button id="addHome" type="button">ホーム画面に追加</button><button id="homeLater" type="button">今はしない</button></div></section>')
-   $('topics').insertAdjacentHTML('beforebegin','<button id="homeGuide" type="button" hidden>'+label+'</button><button id="homeDone" type="button" hidden>追加済みなので案内を消す</button>')
+   const label='ホーム画面に追加'
+   $('quick').insertAdjacentHTML('beforebegin','<section id="homeBar" aria-label="資材管理の起動" hidden><div class="homeActions"><button id="addHome" type="button">ホーム画面に追加</button><button id="homeLater" type="button">今はしない</button></div></section>')
+   $('supportOpen').insertAdjacentHTML('beforebegin','<button id="homeGuide" type="button" hidden>'+label+'</button><button id="homeDone" type="button" hidden>追加済みなので案内を消す</button>')
+   $('infoMenu').append($('homeDone'))
    $('main').insertAdjacentHTML('afterend','<div id="homeRetry" hidden><button type="button">'+label+'</button></div>')
    popup('homeInfo','ホーム画面に追加',`
     <div id="homeSteps"></div>
@@ -124,15 +186,10 @@
    const direct=()=>!embedded()&&!!pending&&!busy
    function paint(){
      const offer=eligible()
-     if($('lsMenu')&&!$('homeMovie')){
-       $('lsMenu').insertAdjacentHTML('afterbegin','<button type="button" id="homeMovie" hidden>'+label+'</button>')
-       $('homeMovie').onclick=start
-     }
      bar.hidden=!offer||!inventory||later||(!mobile&&!embedded()&&!pending)
      retry.hidden=!offer||!inventory||!later||read(t.key+':later')==='opened'
      guide.hidden=!offer
      $('homeDone').hidden=!offer
-     if($('homeMovie'))$('homeMovie').hidden=!offer
      $('homeInstall').hidden=!offer||!direct()
      if(dialog.open&&!offer)dialog.close()
    }
@@ -167,13 +224,13 @@
    }
    $('homeLater').onclick=()=>{
      dismiss()
-     ctx.toast?.('あとから右上の ⓘ で追加できます')
+     ctx.toast?.('あとから在庫一覧の下で追加できます')
    }
    $('homeAlready').onclick=$('homeDone').onclick=installed
    function showHelp(failed=false){
      if(!eligible())return
-     $('homeSteps').innerHTML=steps()
-     $('homeHint').textContent=failed?'上のメニューから外部ブラウザで開いてください。':''
+     walkthrough($('homeSteps'),t,failed)
+     $('homeHint').textContent=''
      if(!dialog.open)dialog.showModal()
      paint()
    }
@@ -186,7 +243,7 @@
        busy=true
        try{
          await sdk().openWindow({url:item.url,external:true})
-         if(item===t)dismiss('opened')
+         if(item===t){dismiss('opened');if($('infoMenu').open)$('infoMenu').close()}
        }catch{if(item===t)showHelp(true)}
        finally{busy=false;paint()}
      }else showHelp()
