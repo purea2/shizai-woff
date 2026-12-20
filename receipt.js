@@ -1,3 +1,174 @@
+// 横から見た継手の輪郭を端末内で比較する。向きと大きさは自由。口径や個数は推定しない。
+(function(root){
+'use strict'
+function cutout({width:w,height:h,data:a}){
+ if(Math.min(w,h)<44||w*h>320*320)return {issue:'small'}
+ // 四隅の代表色を補間して、緩やかな明暗差がある背景も除く。
+ const at=(i,c)=>a[i*4+c]*a[i*4+3]/255+255-a[i*4+3]
+ const median=t=>t.sort((a,b)=>a-b)[t.length>>1]
+ const sample=(right,bottom)=>{
+   const colors=[[],[],[]]
+   for(let y=1;y<=7;y++)for(let x=1;x<=7;x++){
+     const i=(bottom?h-1-y:y)*w+(right?w-1-x:x)
+     colors.forEach((r,c)=>r.push(at(i,c)))
+   }
+   return colors.map(median)
+ }
+ const [tl,tr,bl,br]=[sample(0,0),sample(1,0),sample(0,1),sample(1,1)]
+ const diff=new Uint8Array(w*h),edge=[],hist=Array(256).fill(0)
+ for(let y=0;y<h;y++)for(let x=0;x<w;x++){
+   const i=y*w+x,u=x/w,v=y/h
+   let d=0
+   for(let c=0;c<3;c++){
+     const bg=(1-v)*(tl[c]*(1-u)+tr[c]*u)+v*(bl[c]*(1-u)+br[c]*u)
+     d+=(bg-at(i,c))**2
+   }
+   const value=Math.min(255,Math.round(Math.sqrt(d/3)))
+   diff[i]=value;hist[value]++
+   if(x<3||y<3||x>=w-3||y>=h-3)edge.push(value)
+ }
+ let high=255,n=0
+ while(high>0&&(n+=hist[high])<w*h*.04)high--
+ const noise=median(edge)
+ if(high<17&&hist.slice(40).reduce((a,b)=>a+b,0)>w*h*.003)return {issue:'small'}
+ if(high<17||noise>high*.57)return {issue:'contrast'}
+ const threshold=Math.max(13,noise*2.1,Math.min(32,high*.18))
+ const mask=new Uint8Array(w*h)
+ for(let y=1;y<h-1;y++)for(let x=1;x<w-1;x++){
+   const i=y*w+x
+   let count=0
+   for(let j=-w;j<=w;j+=w)for(let k=-1;k<=1;k++)if(diff[i+j+k]>threshold)count++
+   if(count>=5)mask[i]=1
+ }
+ const queue=new Int32Array(w*h)
+ function grow(start,from,to,visit){
+   let end=1;queue[0]=start;mask[start]=to
+   for(let k=0;k<end;k++){
+     const i=queue[k],x=i%w;visit(i)
+     for(const step of [-1,1,-w,w]){
+       if((!x&&step===-1)||(x===w-1&&step===1))continue
+       const j=i+step
+       if(mask[j]===from){mask[j]=to;queue[end++]=j}
+     }
+   }
+   return end
+ }
+ let major=[],second=0
+ for(let i=0;i<w*h;i++)if(mask[i]===1){
+   const group=[]
+   grow(i,1,2,j=>group.push(j))
+   if(group.length>major.length){second=major.length;major=group}
+   else second=Math.max(second,group.length)
+ }
+ if(major.length<w*h*.029)return {issue:'small'}
+ if(second>major.length*.28)return {issue:'many'}
+ mask.fill(0)
+ let touching=0
+ for(const i of major){
+   const x=i%w
+   if(x<2||x>=w-2||i<2*w||i>=w*(h-2))touching++
+   mask[i]=1
+ }
+ if(touching>(w+h)*.31)return {issue:'edge'}
+ grow(0,0,3,()=>{})
+ const points=[]
+ for(let i=0;i<w*h;i++)if(mask[i]!==3)points.push([i%w,Math.floor(i/w)])
+ if(points.length>w*h*.79)return {issue:'edge'}
+ return {points}
+}
+// 中心から輪郭までの距離を角度別に集計し、回転と左右の反転を許して比較。
+const bins=72
+function profile(points){
+ let x=0,y=0
+ for(const [a,b] of points){x+=a;y+=b}
+ x/=points.length;y/=points.length
+ const r=new Float32Array(bins)
+ for(const [a,b] of points){
+   const dx=a-x,dy=b-y,k=Math.floor((Math.atan2(dy,dx)/Math.PI+1)*bins/2)%bins
+   r[k]=Math.max(r[k],Math.hypot(dx,dy))
+ }
+ const t=r.map((v,k)=>(v*2+r[(k+bins-1)%bins]+r[(k+1)%bins])/4)
+ const scale=Math.sqrt(points.length/Math.PI)
+ return t.map(x=>x/scale)
+}
+let patterns
+function templates(){
+ const all=[]
+ function add(name,test,stretch=1){
+   const points=[]
+   for(let i=-66;i<=66;i++)for(let j=-66;j<=66;j++)
+     if(test(i,j))points.push([i,j*stretch])
+   all.push([name,profile(points)])
+ }
+ for(const k of [16,21,26,30]){
+   const ring=x=>x>36&&x<50?4:0
+   for(const ratio of [1,.82]){
+     add('チーズ',(x,y)=>Math.abs(x)<50&&Math.abs(y)<k||y>0&&y<k+14&&Math.abs(x)<k,ratio)
+     add('チーズ',(x,y)=>Math.abs(x)<50&&Math.abs(y)<k+ring(Math.abs(x))||y>0&&y<50&&Math.abs(x)<k+ring(y),ratio)
+     add('エルボ',(x,y)=>{
+       x+=10;y+=10
+       if(x>=0&&y>=0)return Math.abs(Math.hypot(x,y)-30)<k
+       return x<0&&x>=-32&&Math.abs(y-30)<k+(x<-18?4:0)||y<0&&y>=-32&&Math.abs(x-30)<k+(y<-18?4:0)
+     },ratio)
+     add('エルボ',(x,y)=>x>=-43&&x<=20&&Math.abs(y-18)<k||y>=-43&&y<=18&&Math.abs(x-18)<k||Math.hypot(x-18,y-18)<k,ratio)
+     add('45°エルボ',(x,y)=>x<0?x>=-49&&Math.abs(y+9)<k+ring(-x):Math.abs(y+9-x*.414)<k*1.08&&x*.924+(y+9)*.383<48,ratio)
+     add('45°エルボ',(x,y)=>Math.abs(y+11-Math.abs(x)*.414)<k*1.08&&Math.abs(x)*.924+(y+11)*.383<48,ratio)
+   }
+   add('レジューサー',(x,y)=>Math.abs(x)<45&&Math.abs(y)<k*(x<-13?1.42:x>12?.8:1.1-.025*x)+ring(Math.abs(x)))
+   add('ニップル',(x,y)=>Math.abs(x)<48&&Math.abs(y)<k+(Math.abs(x)<12?7:0))
+   add('ボールバルブ',(x,y)=>Math.abs(x)<43&&Math.abs(y-16)<k*.77||Math.abs(x)<k&&Math.abs(y-16)<k||Math.abs(x)<10&&y>-31&&y<14||x>-13&&x<63&&Math.abs(y+31)<6)
+ }
+ for(const k of [5,9,12,16,21,26,32,37,42,47]){
+   const name=k<15?'直管':'ソケット'
+   add(name,(x,y)=>Math.abs(x)<48&&Math.abs(y)<k)
+   add(name,(x,y)=>Math.abs(x)<48&&Math.abs(y)<k+(Math.abs(x)>34?4:0))
+   add(name,(x,y)=>((Math.max(0,Math.abs(x)-41)/7)**2+(y/k)**2)<1)
+ }
+ return all
+}
+function identify(pixels){
+ const cut=cutout(pixels)
+ if(!cut.points)return {reason:cut.issue,names:[]}
+ const shape=profile(cut.points),scores=new Map()
+ if(!patterns)patterns=templates()
+ for(const [name,pattern] of patterns){
+   let best=scores.get(name)??Infinity
+   for(let k=0;k<bins;k++)for(const dir of [-1,1]){
+     let sum=0
+     for(let i=0;i<bins&&sum<best;i++)sum+=(shape[i]-pattern[(k+bins+dir*i)%bins])**2
+     if(sum<best)best=sum
+   }
+   scores.set(name,best)
+ }
+ const list=[...scores].sort((a,b)=>a[1]-b[1])
+ if(list[0][1]/bins>.048)return {reason:'unknown',names:[]}
+ const names=list.filter(x=>x[1]<=list[0][1]*1.6+.42).map(x=>x[0])
+ if(names[0]==='ソケット'){
+   names.splice(1,0,'ニップル',scores.get('レジューサー')<scores.get('ニップル')?'ブッシング':'ユニオン')
+ }
+ if(names[0]==='ニップル')names.splice(1,0,'ソケット')
+ else if(names.includes('ニップル')&&!names.includes('ソケット'))names.push('ソケット')
+ if(names[0]==='レジューサー')names.splice(1,0,'ブッシング')
+ return {names:[...new Set(names)].slice(0,3)}
+}
+function tag(text,catalog,entry){
+ const raw=String(text||'').normalize('NFKC').toUpperCase().replace(/[【】()「」]/g,'')
+ // 文字認識で小さな濁点が落ちた場合も、候補までに留める。
+ const word=entry.nameKey(raw).replace(/チース(?![ァ-ヶ])/g,'チーズ').replace(/エルホ/g,'エルボ').replace(/ニッフル/g,'ニップル')
+ const names=new Set()
+ for(const {name} of catalog){
+   const key=entry.nameKey(name).replace(/白$/,'')
+   if(key.length<2||!word.includes(key))continue
+   if((key==='エルボ'&&word.includes('45°エルボ'))||word.includes('異径'+key))continue
+   names.add(key)
+ }
+ const sizes=new Set([...raw.matchAll(/(?:^|[^\d.])(\d{1,3}\s*A?\s*[×*X]\s*\d{1,3}\s*A?|\d{1,3}\s*A)(?![A-Z\d])/g)].map(m=>entry.specKey(m[1])))
+ return {names:[...names],size:sizes.size===1?[...sizes][0]:''}
+}
+const api={identify,tag}
+if(typeof module!=='undefined'&&module.exports)module.exports=api
+else root.StockPhoto=api
+})(typeof window==='undefined'?null:window);
 // 写真と認識途中の文字はブラウザだけに保持。確定した明細と画像のハッシュだけを送る。
 window.mountReceipts=function(ctx){
  const cue=name=>ctx.cue?.(name)
@@ -128,7 +299,7 @@ function review(){
    ['tesseract.js-core@6.1.2/tesseract-core-lstm.wasm.js','775a35df6f2ae100e02609443e6bd5cafcd07983dd6175454ca4a432a7730687'],
    ['@tesseract.js-data/jpn@1.0.0/4.0.0_best_int/jpn.traineddata.gz','2b63ebfbf1484de4a08ce53b29ef98a1c17658a93cbd38acb665d7d316d0be88']
  ]
- async function ocr(image,id){
+ async function ocr(image,id,label=false){
    const blobs=[]
    const blob=data=>{const u=URL.createObjectURL(new Blob([data],{type:'text/javascript'}));blobs.push(u);return u}
    let w
@@ -147,10 +318,11 @@ function review(){
      const init="const read=self.fetch.bind(self);self.fetch=(url)=>String(url).endsWith('/jpn.traineddata.gz')?read("+JSON.stringify(language)+"):Promise.reject(Error('offline'));\n"
      const offline=blob(new Blob([init,script]))
      w=await Tesseract.createWorker('jpn',1,{workerPath:offline,workerBlobURL:false,corePath:blob(core)+'#core.js',langPath:'https://offline.invalid',cacheMethod:'none',logger:m=>{
-       if(id===ticket&&m.status==='recognizing text')scanStatus.textContent='明細を読み取り中　'+Math.round(100*m.progress)+'%'
+       if(id===ticket&&!label&&m.status==='recognizing text')scanStatus.textContent='明細を読み取り中　'+Math.round(100*m.progress)+'%'
      }})
      if(id!==ticket)return []
      worker=w;await w.setParameters({tessedit_pageseg_mode:'6',preserve_interword_spaces:'1'})
+     if(label)return (await w.recognize(image)).data.text||''
      const recognize=async()=>{
        const result=await w.recognize(image,{}, {tsv:true,text:true})
        return readRows(result.data.tsv.trim().split(/\r?\n/).map(line=>line.split('\t')).filter(r=>r[0]==='5'&&r[11]?.trim()).map(r=>({x:+r[6],y:+r[7],w:+r[8],h:+r[9],t:r[11]})))
@@ -251,4 +423,19 @@ function review(){
  sheet.oninput=()=>{err.textContent='';planOrder()}
  sheet.onchange=$('duplicate').onchange=e=>{planOrder();if(e.target.type==='checkbox')cue('select')}
  $('reviewOrder').onclick=()=>{err.textContent='';review()};$('orderBack').onclick=()=>{back();cue('back')};$('applyOrder').onclick=acceptOrder
+ let readingLabel=false
+ function cancelLabel(){
+   if(!readingLabel)return
+   readingLabel=false;ticket++;controller?.abort();controller=null
+   worker?.terminate();worker=null
+ }
+ return {cancel:cancelLabel,async read(image){
+   if(photo.open)throw Error('busy')
+   cancelLabel();readingLabel=true
+   controller=new AbortController()
+   const id=++ticket
+   let timer
+   try{return await Promise.race([ocr(image,id,true),new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error('timeout')),60000)})])}
+   finally{clearTimeout(timer);if(id===ticket)cancelLabel()}
+ }}
 }

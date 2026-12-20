@@ -48,7 +48,7 @@ function mountStockTools(ctx){
  `
  document.head.append(style)
  const mic='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="8" y="2" width="8" height="13" rx="4" fill="currentColor" stroke-width="1"/><path d="M5 11a7 7 0 0 0 14 0M12 18v4M9 22h6"/></svg>'
- $('chips').insertAdjacentHTML('beforebegin',`<div id="quick" hidden><button id="new">＋ 新しい資材</button><button id="talk">${mic}音声入力</button><button id="camera">注文書を撮影</button></div>`)
+ $('chips').insertAdjacentHTML('beforebegin',`<div id="quick" hidden><button id="new">＋ 新しい資材</button><button id="talk">${mic}音声入力</button><button id="camera">注文書を撮影</button><button id="parts" type="button">資材を撮影</button></div>`)
  const popup=(id,title,body)=>document.body.insertAdjacentHTML('beforeend',`<dialog id="${id}" class="stockDialog" aria-labelledby="${id}Title"><div class="top"><h3 id="${id}Title">${title}</h3><button class="close" type="button" aria-label="閉じる">×</button></div>${body}</dialog>`)
  popup('batch','まとめて増減',`<div class="place"></div><p id="current"></p><div class="buttons"><button id="out">− 持ち出し</button><button id="in">＋ 補充</button></div><label for="amount" id="unit"></label><input id="amount" inputmode="numeric" maxlength="4" placeholder="数量を入力"><div class="preview" id="after"></div><div class="issue" role="alert"></div><div class="buttons"><button class="cancel">キャンセル</button><button id="saveQty" class="primary">確定する</button></div>`)
  popup('voice','音声入力',"<div class=\"place\"></div>\n <div class=\"recovery\"><button id=\"deviceVoice\" type=\"button\" class=\"wide primary\" hidden>この端末のマイクで話す</button>\n <p id=\"voiceModel\" class=\"speechPrivacy\" hidden>初回のみ約55MBを取得します。音声はこの端末で処理し、次回からすぐに聞き取ります。</p></div>\n <div class=\"speechActions\">\n   <button type=\"button\" id=\"listen\">話す</button>\n   <button type=\"button\" id=\"speakByKey\">キーボードを使う</button>\n </div>\n <div id=\"voiceStatus\" role=\"status\"></div>\n <input id=\"heard\" type=\"text\" enterkeyhint=\"done\" lang=\"ja\" autocorrect=\"off\" autocomplete=\"off\" maxlength=\"160\" aria-label=\"聞き取り結果を修正\" placeholder=\"例　エルボ25Aを5個持ち出し\">\n <div id=\"result\" aria-live=\"polite\"></div>\n <button id=\"externalVoice\" type=\"button\" class=\"wide\" hidden>ブラウザで音声入力を開く ↗</button>\n <button id=\"resetVoice\" type=\"button\" class=\"wide\" hidden>標準の音声入力に戻す</button>\n <div id=\"otherWords\" hidden></div>\n <details id=\"samples\"><summary>話し方の例</summary>\n   <p>エルボ25Aを5個持ち出し<br>チーズ20Aを3個入荷<br>ソケット25Aは何個？</p>\n </details>\n <p class=\"speechPrivacy\">標準の音声入力では、端末やブラウザの音声認識サービスに声が送られる場合があります。聞き取りだけでは在庫は変わりません。</p>")
@@ -153,7 +153,8 @@ socket:"M2 6h20v12H2ZM6 6v12M18 6v12",
 reduce:"M2 4h5l9 4h6v8h-6l-9 4H2ZM6 4v16m11-12v8",valve:"M2 7l10 5 10-5v10l-10-5-10 5ZM12 12V4M7 4h10",pipe:"M2 8h20v8H2ZM4 8v8M20 8v8"
 };
 
-function heading(x){const p=/エルボ|えるぼ/.test(x.name+x.sheet)?(/45/.test(x.name)?'angle':'elbow'):/チーズ|ティー/.test(x.name+x.sheet)?'tee':/ソケット/.test(x.name+x.sheet)?'socket':/レジューサ|異径/.test(x.name+x.sheet)?'reduce':/バルブ|弁/.test(x.name+x.sheet)?'valve':/配管|直管|鋼管|パイプ/.test(x.name+x.sheet)?'pipe':'box';return materialIcon(p,x.name)+esc(x.name)+'<button type="button" class="sizePlus" data-sizefor="'+esc(x.id)+'">＋ サイズ追加</button>'}
+function itemIcon(x){const p=/エルボ|えるぼ/.test(x.name+x.sheet)?(/45/.test(x.name)?'angle':'elbow'):/チーズ|ティー/.test(x.name+x.sheet)?'tee':/ソケット/.test(x.name+x.sheet)?'socket':/レジューサ|異径/.test(x.name+x.sheet)?'reduce':/バルブ|弁/.test(x.name+x.sheet)?'valve':/配管|直管|鋼管|パイプ/.test(x.name+x.sheet)?'pipe':'box';return materialIcon(p,x.name)}
+function heading(x){return itemIcon(x)+esc(x.name)+'<button type="button" class="sizePlus" data-sizefor="'+esc(x.id)+'">＋ サイズ追加</button>'}
  const v=$('voice'),heard=$('heard'),result=$('result'),listen=$('listen'),byKey=$('speakByKey'),other=$('otherWords'),external=$('externalVoice')
  const entry=window.StockEntry
  const sdk=()=>field&&!ctx.works?window.liff:window.woff
@@ -198,9 +199,10 @@ function heading(x){const p=/エルボ|えるぼ/.test(x.name+x.sheet)?(/45/.tes
  const showAlt=()=>external.hidden=!embedded()||typeof sdk()?.openWindow!=='function'
  function keyboard(reason,focus=false){
    stopVoice()
+   if(/許可|拒否/.test(reason))assist.open=true
    reviewLayout(false)
    const restore=!heard.value.trim()&&priorSpeech?priorSpeech:'';priorSpeech=''
-   listen.hidden=!Speech()&&!localMic?.enabled();showSetup(true)
+   listen.hidden=(!Speech()&&!localMic?.enabled())||permission?.state==='denied';showSetup(true)
    byKey.textContent='キーボードを開く'
    showAlt()
    status(reason+' キーボードのマイクでも話せます。')
@@ -232,16 +234,55 @@ function heading(x){const p=/エルボ|えるぼ/.test(x.name+x.sheet)?(/45/.tes
      other.append(button)
    }
  }
+ // 許可はブラウザに任せる。保存するのは入力方法だけで、録音や許可の代用には使わない。
+ const prefKey='stock.speech.keyboard.v1'
+ let preferKeys=false,permission=null
+ try{preferKeys=localStorage.getItem(prefKey)==='1'}catch{}
+ const assist=document.createElement('details')
+ assist.id='micHelp'
+ assist.innerHTML='<summary>毎回マイクの許可が出るとき</summary><p></p><label><input type="checkbox">次回からキーボードで入力する</label><small>キーボードのマイクでも話せます。チェックを外すと元に戻ります。</small>'
+ const pickKeys=assist.querySelector('input')
+ external.after(assist)
+ assist.ontoggle=()=>{if(v.open&&!v.classList.contains('partPhoto')&&!v.classList.contains('hasReview')){
+   if(assist.open)showAlt()
+   else if(recognition||localMic?.active())external.hidden=true
+ }}
+ function rememberKeys(on){
+   preferKeys=pickKeys.checked=on
+   try{if(on)localStorage.setItem(prefKey,'1');else localStorage.removeItem(prefKey)}
+   catch{assist.querySelector('small').textContent='この画面を閉じるまで有効です。'}
+ }
+ pickKeys.checked=preferKeys
+ pickKeys.onchange=()=>{
+   rememberKeys(pickKeys.checked)
+   if(preferKeys)keyboard('次回もキーボードを開きます。',true)
+   else status('次回はマイクを使う設定に戻しました。')
+ }
+ function explainMic(){
+   const ios=/iP(hone|ad|od)/.test(navigator.userAgent)||navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1
+   const tip=ios?'Safariでこのページを開き、ページメニュー → Webサイトの設定 → マイク → 許可。':'Chromeでは「サイトへのアクセス時は許可」を選びます。'
+   const outside=embedded()&&typeof sdk()?.openWindow==='function'
+   const app=field&&!ctx.works?'LINE':'LINE WORKS'
+   assist.querySelector('p').textContent=(outside?app+'内で許可が残らない場合は、ブラウザを開いてください。':'')+tip+' 保存できない場合は、下の方法も使えます。'
+ }
+ // マイクを起動せず、ブラウザが現在の状態を提供する場合だけ参照。
+ async function checkMic(){
+   try{const current=await navigator.permissions?.query({name:'microphone'});if(current)permission=current}catch{}
+ }
+ checkMic()
+ window.addEventListener('pageshow',checkMic)
+ const micStatus=()=>permission?.state==='granted'?'マイクを準備中です。':'マイクを準備中です。許可を求められたら「許可」を押してください。'
  const localMic=window.StockDeviceMic
  const setupMic=$('deviceVoice'),resetMic=$('resetVoice'),memo=$('voiceModel')
  function showSetup(value){
    const ready=localMic?.enabled()
-   setupMic.hidden=!(value&&localMic?.capable()&&!ready)
+   setupMic.hidden=!(value&&localMic?.capable()&&!ready)||permission?.state==='denied'||preferKeys
    memo.hidden=setupMic.hidden
    resetMic.hidden=!ready||localMic?.active()
  }
  function startLocal(){
-   if(!v.open||saving||!localMic?.capable())return
+   if(!v.open||v.classList.contains('partPhoto')||saving||!localMic?.capable())return
+   if(permission?.state==='denied'){assist.open=true;keyboard('マイクが拒否されています。サイトの設定を確認してください。',true);return}
    stopVoice();reviewLayout(false);priorSpeech=heard.value;alternatives([])
    const epoch=++speechVersion
    const ok=()=>v.open&&epoch===speechVersion
@@ -252,7 +293,7 @@ function heading(x){const p=/エルボ|えるぼ/.test(x.name+x.sheet)?(/45/.tes
    result.replaceChildren();heard.readOnly=true;heard.value=''
    let busy=false,recording=false
    localMic.record({
-     starting(){if(ok())status('マイクを準備中です。許可を求められたら「許可」を押してください。')},
+     starting(){if(ok())status(micStatus())},
      live(){recording=true;if(ok())status('端末で聞き取り中です。品名・サイズ・個数・操作を話してください。')},
      busy(message){if(ok()){busy=true;listen.disabled=true;listen.classList.remove('live');listen.textContent='確認中…';status(message)}},
      progress(mb){
@@ -270,7 +311,8 @@ function heading(x){const p=/エルボ|えるぼ/.test(x.name+x.sheet)?(/45/.tes
  setupMic.onclick=()=>{cue('press');startLocal()}
  resetMic.onclick=()=>{localMic.reset();showSetup(false);cue('back');keyboard('端末内の認識を解除しました。',true)}
  function startVoice(){
-   if(!v.open||recognition||saving||localMic?.active())return
+   if(!v.open||v.classList.contains('partPhoto')||recognition||saving||localMic?.active())return
+   if(permission?.state==='denied'){assist.open=true;keyboard('マイクが拒否されています。サイトの設定を確認してください。',true);return}
    reviewLayout(false)
    if(localMic?.enabled()){startLocal();return}
    showSetup(false)
@@ -322,18 +364,20 @@ function heading(x){const p=/エルボ|えるぼ/.test(x.name+x.sheet)?(/45/.tes
      r.onnomatch=r.onend=done
      heard.value='';heard.readOnly=true;result.replaceChildren()
      listen.classList.add('live');listen.textContent='■ 停止'
-     status('マイクを準備中です。許可を求められたら「許可」を押してください。')
+     status(micStatus())
      after(11000,()=>keyboard('マイクが起動しませんでした。'))
      listen.onclick=()=>{if(recognition){finish();cue('press')}else{cue('press');startVoice()}}
      r.start()
    }catch{keyboard('マイクを開始できませんでした。',true)}
  }
  function openVoice(start=true){
+   clearPartPhoto();explainMic();assist.open=preferKeys
    stopVoice();priorSpeech='';heard.value='';result.replaceChildren();alternatives([])
    listen.hidden=false;external.hidden=true;$('samples').open=false;byKey.textContent='キーボードを使う'
    listen.parentElement.before(setupMic.parentElement)
    reviewLayout(false);open('voice');showSetup(false)
-   if(start||!Speech()&&!localMic?.enabled())startVoice()
+   if(start&&preferKeys)keyboard('キーボードで入力できます。',true)
+   else if(start||!Speech()&&!localMic?.enabled())startVoice()
    else{listen.innerHTML=mic+'話す';status('「話す」を押して、品名・サイズ・個数・操作を話してください。')}
  }
  v.onclose=()=>{if(!v.open){stopVoice();heard.value='';priorSpeech='';result.replaceChildren();alternatives([])}}
@@ -368,7 +412,7 @@ function heading(x){const p=/エルボ|えるぼ/.test(x.name+x.sheet)?(/45/.tes
    const label=x=>(nameCount.get(x.name)>1?ctx.label(x.sheet)+' ／ ':'')+x.name
    const matches=first.filter(x=>q.name&&entry.equivalent(x.name,q.name))
    const named=matches.filter(x=>entry.nameKey(q.name)===entry.nameKey(x.name))
-   const unique=named.length===1?named[0]:matches.length===1?matches[0]:null
+   const unique=q.fromPhoto?first.find(x=>idOf(x)===q.partKey):named.length===1?named[0]:matches.length===1?matches[0]:null
    const known=unique&&!q.unclearSize&&q.size?grouped.get(idOf(unique)).filter(x=>entry.specKey(x.spec)===entry.specKey(q.size)):[]
    const selected=known.length===1?known[0]:null
    const initial={key:unique?idOf(unique):'',id:selected?.id||'',size:q.unclearSize?'':q.size||'',
@@ -585,6 +629,10 @@ function heading(x){const p=/エルボ|えるぼ/.test(x.name+x.sheet)?(/45/.tes
    vReset.onclick=()=>{
      if(!current())return
      state={...initial};changed=false;cue('back');tab=missing();draw()
+   }
+   if(q.fromPhoto){
+     const sizeHint=q.tagSize&&group().some(x=>entry.specKey(x.spec)===q.tagSize)?'サイズ候補 '+q.tagSize+'。':''
+     editor.querySelector('.vHint').textContent=sizeHint+'品名とサイズを確認し、個数と操作を選んでください。'
    }
    const fixes=(q.fixes||[]).filter(f=>!f.includes('未選択'))
    if(fixes.length)editor.querySelector('.vHint').textContent=fixes.join('、')+'として表示。違うところをタップできます。'
@@ -827,6 +875,9 @@ function heading(x){const p=/エルボ|えるぼ/.test(x.name+x.sheet)?(/45/.tes
   <button id="supportDone" class="wide primary" hidden>閉じる</button>`)
  const support=$('support'),question=$('questionBody')
  const answers=[
+  [/マイク.*(毎回|許可|承認)|毎回.*(マイク|音声)/,'「音声入力」の「毎回マイクの許可が出るとき」を開いてください。許可の期間はブラウザ側で決まります。毎回聞かれる場合、キーボードのマイクを使う設定も選べます。'],
+  [/^(?!.*注文).*(現物|資材を撮影|継手.*撮|写真.*(品名|資材)|資材.*写真|ラベル|形から)/,'「資材を撮影」で、無地の背景に1つ置いて真上から撮ります。形の候補か、ラベルを読んで品名を選びます。サイズ・個数・持ち出しか補充かを確認して確定します。'],
+
   [/(?=.*(?:音声|聞き取|マイク|聞き間違))(?=.*(?:違|間違|まちが|直し|直す|修正|訂正|変え|もど|戻|やり直|ミス))/,'確定前なら、違う品名・サイズ・個数をタップして直せます。個数は＋と−でも変えられます。持ち出し・補充と残りを見て確定します。確定後なら「最近の記録」でその1件の「戻す」を2回押します。'],
   [/ログイン|認証/,'ログイン中はそのまま在庫が開きます。初回や期限切れのときは本人確認が必要です。'],
   [/ホーム画面|ショートカット/,'右上のⓘにある「ホーム画面に追加」から追加できます。追加済みの場合は表示されません。'],
@@ -899,7 +950,193 @@ function heading(x){const p=/エルボ|えるぼ/.test(x.name+x.sheet)?(/45/.tes
    finally{delete support.dataset.saving;buttons.forEach(b=>b.disabled=false)}
  }
  support.onclose=()=>{ticket='';savedText='';question.value='';$('reviewText').textContent='';$('supportMessage').textContent=''}
- window.mountReceipts({...ctx,norm,spec,place,guard})
+ // 現物写真はこの画面を閉じるまでだけ保持し、在庫への確定は音声と同じ処理を通す。
+ function mountParts(letters){
+   const panel=document.createElement('div')
+   panel.id='partArea'
+   v.querySelector('.place').after(panel)
+   const cameraIcon=$('camera').querySelector('svg').cloneNode(true)
+   $('parts').prepend(cameraIcon)
+   const resize=(image,limit)=>{
+     const canvas=document.createElement('canvas')
+     const ratio=Math.min(1,limit/Math.max(image.width,image.height))
+     canvas.width=Math.max(1,Math.round(image.width*ratio));canvas.height=Math.max(1,Math.round(image.height*ratio))
+     const g=canvas.getContext('2d',{willReadFrequently:true})
+     g.fillStyle='#fff';g.fillRect(0,0,canvas.width,canvas.height)
+     g.drawImage(image,0,0,canvas.width,canvas.height)
+     return canvas
+   }
+   let run=0,photo=null,picks=[],hint='',tagSize='',message='',origin='',returning=false
+   const active=()=>v.open&&v.classList.contains('partPhoto')&&!saving&&siteForVoice()===origin
+   function clear(){
+     run++;letters.cancel();photo=null;picks=[];tagSize='';message='';hint='';origin='';returning=false
+     panel.replaceChildren();v.classList.remove('partPhoto')
+     $('voiceTitle').textContent='音声入力'
+   }
+   function button(parent,id,title,fn,cls=''){
+     const b=document.createElement('button');b.type='button';if(id)b.id=id
+     b.className=cls;b.textContent=title;const token=run
+     b.onclick=()=>{if(token===run&&b.isConnected&&active()&&!b.disabled){cue('select');fn()}}
+     parent.append(b);return b
+   }
+   const note=(parent,t,cls='')=>{
+     const p=document.createElement('p');p.className=cls;p.textContent=t;parent.append(p);return p
+   }
+   function picker(parent,shoot,title){
+     const input=document.createElement('input')
+     input.hidden=true;input.type='file';input.accept='image/*';input.id=shoot?'partLens':'partFile'
+     if(shoot)input.setAttribute('capture','environment')
+     const token=run
+     input.onchange=()=>{const file=input.files?.[0];input.value='';if(token===run&&file&&active())read(file)}
+     parent.append(input)
+     const b=button(parent,shoot?'takePart':'pickPart',title,()=>input.click(),shoot?'primary':'')
+     if(shoot)b.prepend(cameraIcon.cloneNode(true))
+   }
+   function preview(parent,small=false){
+     if(!photo)return
+     const c=resize(photo,small?156:600)
+     c.className=small?'partThumb':'partPreview'
+     c.setAttribute('role','img');c.setAttribute('aria-label','選んだ資材の写真');parent.append(c)
+   }
+   function edit(row){
+     run++;letters.cancel()
+     panel.replaceChildren()
+     if(photo)preview(panel,true)
+     const back=button(panel,'partReturn',photo?'写真と候補に戻る':'撮影に戻る',()=>{returning=true;display()})
+     back.className='partBack'
+     panel.className='partEditing'
+     $('voiceTitle').textContent='資材の確認'
+     heard.value='';reviewLayout(true)
+     voiceCard({name:row?.name||'',partKey:row?JSON.stringify([row.sheet,row.name]):'',fromPhoto:true,tagSize})
+     v.scrollTop=0
+   }
+   function choices(){
+     const map=new Map()
+     for(const x of entry.catalog(ctx.items())){
+       if(!picks.some(k=>entry.equivalent(x.name,k)))continue
+       map.set(JSON.stringify([x.sheet,x.name]),x)
+     }
+     const found=[...map.values()].sort((a,b)=>picks.findIndex(k=>entry.equivalent(k,a.name))-picks.findIndex(k=>entry.equivalent(k,b.name)))
+     const status=note(panel,message||(!found.length?'品名を絞れません。撮り直すか、一覧から選んでください。':hint),'partMessage')
+     status.setAttribute('role','status')
+     if(found.length){
+       const box=document.createElement('div');box.id='partChoices';panel.append(box)
+       for(const x of found){
+         const b=button(box,'','',()=>edit(x))
+         b.insertAdjacentHTML('afterbegin',itemIcon(x))
+         const name=document.createElement('span')
+         name.textContent=x.name
+         if(found.some(y=>y!==x&&y.name===x.name)){
+           const sheet=document.createElement('small');sheet.textContent=ctx.label(x.sheet);name.append(sheet)
+         }
+         b.append(name)
+       }
+     }
+     button(panel,'otherParts',found.length?'別の品名を選ぶ':'一覧から選ぶ',()=>edit(null),'wide')
+   }
+   function display(){
+     result.replaceChildren();reviewLayout(false);panel.className='';panel.replaceChildren()
+     $('voiceTitle').textContent='資材を撮影'
+     if(photo){preview(panel);choices()}
+     else{
+       const stage=document.createElement('div');stage.className='partStage'
+       stage.innerHTML='<div>'+materialIcon('elbow','白')+materialIcon('tee','白')+materialIcon('socket','白')+'</div><strong>平らな場所に、資材を1つ</strong><span>色の違う無地の背景で、真上から全体を撮影</span>'
+       panel.append(stage)
+       if(message)note(panel,message,'partMessage').setAttribute('role','alert')
+     }
+     const controls=document.createElement('div');controls.className='buttons partActions';panel.append(controls)
+     picker(controls,true,photo?'撮り直す':'撮影する');picker(controls,false,'写真を選ぶ')
+     if(photo)button(panel,'readTag','この写真のラベルを読む',readLabel,'wide')
+     else{
+       note(panel,'袋や箱は、品名とサイズが見えるように撮るとラベルも読めます。')
+       button(panel,'otherParts','一覧から選ぶ',()=>edit(null),'wide')
+     }
+     note(panel,'写真は端末内で判定します。品名とサイズを確認し、個数を入れて確定してください。','partPrivacy')
+     v.scrollTop=0
+     if(returning){returning=false;$('otherParts').focus({preventScroll:true})}
+   }
+   function working(text){
+     const token=++run
+     panel.replaceChildren()
+     if(photo)preview(panel)
+     const line=note(panel,text,'partMessage');line.setAttribute('role','status')
+     button(panel,'partCancel','判定を中止',()=>{run++;letters.cancel();display()},'wide')
+     v.scrollTop=0
+     return {ok:()=>active()&&token===run,line}
+   }
+   async function read(file){
+     message=''
+     if(!file.size||file.size>25000000||!(/^image\/(jpe?g|png|webp|heic|heif)$/i.test(file.type)||!file.type&&/\.(jpe?g|png|webp|heic|heif)$/i.test(file.name))){
+       message='25MB以下の写真を選んでください。';cue('error');display();return
+     }
+     photo=null;picks=[];tagSize=''
+     const job=working('形を確認しています…')
+     let url
+     try{
+       const img=new Image();url=URL.createObjectURL(file);img.src=url;await img.decode()
+       if(!job.ok())return
+       photo=resize(img,1680)
+       const c=resize(photo,232),pixels=c.getContext('2d').getImageData(0,0,c.width,c.height)
+       const {names,reason}=window.StockPhoto.identify(pixels)
+       picks=names;hint='形が近い資材です。どれですか？'
+       message=({many:'品物が複数に見えます。1つずつ撮ってください。',small:'資材をもう少し大きく写してください。',contrast:'背景と区別できません。違う色の上で撮ってください。',edge:'資材の周りに少し余白を残してください。',unknown:'形を絞れません。ラベルを読むか、一覧から選んでください。'})[reason]||''
+     }catch{if(!job.ok())return;message='写真を読み込めません。撮り直すか、JPEGかPNGで試してください。';cue('error')}
+     finally{if(url)URL.revokeObjectURL(url)}
+     if(job.ok())display()
+   }
+   async function readLabel(){
+     const job=working('ラベルの文字を読み取っています…')
+     try{
+       const raw=await letters.read(photo)
+       if(!job.ok())return
+       const match=window.StockPhoto.tag(raw,entry.catalog(ctx.items()),entry)
+       tagSize=match.size
+       picks=match.names
+       hint='ラベルからの候補です。'+(tagSize?'サイズ候補 '+tagSize+'。':'')+'品名を選んでください。'
+       message=picks.length?'':'登録済みの品名を読み取れません。ラベルに近づいて撮り直すか、一覧から選んでください。'
+     }catch{if(!job.ok())return;message='ラベルの読み取りに失敗しました。通信を確認するか、一覧から選んでください。';cue('error')}
+     if(job.ok())display()
+   }
+   $('parts').onclick=()=>guard(()=>{
+     stopVoice();clear();heard.value='';alternatives([]);origin=siteForVoice()
+     v.classList.add('partPhoto');display();open('voice')
+   })
+   v.addEventListener('close',()=>{if(!v.open&&v.classList.contains('partPhoto'))clear()})
+   return clear
+ }
+ const letters=window.mountReceipts({...ctx,norm,spec,place,guard})
+ const clearPartPhoto=mountParts(letters)
+ style.textContent+=`
+ #quick{grid-template-columns:repeat(2,minmax(0,1fr))}
+ #quick #camera,#quick #parts{grid-column:auto;color:#155994;padding:8px 3px}
+ #quick #parts{background:#edf6ff;border-color:#a4c9ec}
+ @media(max-width:360px){#quick button{padding-inline:2px;font-size:14px;gap:3px}#quick button svg{width:18px}}
+ #micHelp{font-size:14px;line-height:1.55;color:#2e4c65;margin:6px 0}
+ #micHelp summary{padding:9px 0;cursor:pointer;color:#155994;font-weight:700}
+ #micHelp p{margin:2px 0 8px}#micHelp small{display:block}
+ #micHelp label{display:flex;align-items:center;min-height:44px;gap:6px;font-weight:700}
+ #micHelp input{width:20px;height:20px;flex-shrink:0}
+ #voice.hasReview #micHelp,#partArea,#voice.partPhoto > :not(.top,.place,#partArea,#result),#voice.partPhoto #result:empty{display:none!important}
+ #voice.partPhoto #partArea{display:block!important;font-size:15px;line-height:1.55}
+ #partArea p{margin:10px 0;color:#445973}
+ #partArea .partStage{display:grid;text-align:center;background:#eef5fc;border:1px dashed #9cb9d7;padding:16px 6px;gap:4px;border-radius:16px}
+ #partArea .partStage strong{font-size:18px}
+ #partArea .partStage span{font-size:13px}
+ #partArea .partStage svg{height:54px;width:54px;margin:3px}
+ #partArea .partActions{display:flex;gap:8px;margin:12px 0 8px}
+ #partArea .partActions button{font-size:15px;padding-inline:4px;flex:1;min-height:48px}
+ #partArea .partPrivacy{font-size:13px;margin-bottom:0}
+ #partArea .partMessage{font-weight:700;color:#173d64;text-align:center}
+ #partArea .partPreview{width:100%;height:min(22dvh,180px);display:block;background:#f2f5f8;object-fit:contain;border-radius:12px}
+ #partChoices{display:grid;gap:6px;margin-bottom:8px}
+ #partChoices button{justify-content:flex-start;padding:8px 12px;min-height:48px;background:#eff7ff;color:#104f88;text-align:left}
+ #partChoices button:after{content:"›";font-size:22px;margin-left:auto}
+ #partChoices span{overflow-wrap:anywhere}#partChoices small{display:block}
+ #partChoices svg{width:31px;height:31px;flex-shrink:0}
+ #voice.partPhoto #partArea.partEditing{display:flex!important;align-items:center;justify-content:center;gap:12px;margin-bottom:8px}
+ .partThumb{width:58px;height:50px;object-fit:contain;border-radius:6px}
+ #partArea .partBack{font-size:14px;min-height:44px;padding:6px 12px}
+`
  const home=window.mountHomeShortcut?.(ctx,popup)
  const sound=window.StockSnd?.mount(ctx,popup)
  if($('sndOpen'))$('infoOpen').before($('sndOpen'))
