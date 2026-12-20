@@ -44,6 +44,17 @@
  function search(x,input){
    const raw=norm(input)
    if(!raw)return true
+   const plain=materials(raw)
+   const req=plain.match(/^(.*?)(\d+A?×\d+A?|\d+A|\d{2,})$/)
+   const actual=specKey(x.spec)
+   if(req&&/^(?:\d+A|\d+×\d+)$/.test(actual)){
+     const num=specKey(req[2])
+     if(num===actual&&(!req[1]||equivalent(x.name,req[1])))return true
+     // 25Aを探している時に125Aを混ぜない。異径の部品は片側のサイズでも探せる。
+     if(/^\d+A$/.test(num)&&!actual.split('×').some(size=>specKey(size)===num))return false
+     if(num.includes('×')&&num!==actual)return false
+     if(req[1]&&usual.some(([name])=>equivalent(name,req[1]))&&!equivalent(x.name,req[1]))return false
+   }
    const haystack=materials(x.name)+norm(x.spec)
    if(haystack.includes(materials(raw))||haystack.replace(/白/g,'').includes(materials(raw)))return true
    const terms=String(input).normalize('NFKC').trim().split(/\s+/)
@@ -87,6 +98,7 @@
      .replace(/英語で(?=\d)|英語の(?=\d)/g,()=>{fixes.push('「英語」をエルボ');return 'エルボ'})
      .replace(/文字出し|餅出し|待ち出し|持ち出汁|もち出し|モチダシ|もちだし|持ちだし|持出し/g,w=>{if(/文字|餅|待ち/.test(w))fixes.push('「'+w+'」を持ち出し');return '持ち出し'})
      .replace(/エルボ[ーウ]|えるぼー?|アルボー?|エルヴォ|エルポ|エルホ|ELBOW/g,'エルボ')
+     .replace(/(45|90)(?=エルボ)/g,'$1°')
      .replace(/ちーず|チイズ|ティーズ?|TEE(?![A-Z])/g,'チーズ').replace(/そけっと|SOCKET/g,'ソケット')
      .replace(/(\d)(?:カケル|かける|掛ける)(?=\d)/g,'$1×')
      .replace(/ご[こコ個]|ゴコ/g,'5個').replace(/さん[こコ個]|サンコ/g,'3個')
@@ -120,7 +132,7 @@
    let name=words.replace(/\sも(?=持ち|持っ|使|入荷|足|補充|出庫)/g,' ').replace(/\d+(?![\d°])/g,'').replace(del,'').replace(out,'').replace(add,'').replace(ask,'')
      .replace(/新しく|新しい|新規|登録解除|資材|サイズ|在庫|品名|規格|口径|数量|何個|何本|残り|いくつ|いま|今|見たい|見せて|教えて|探して|あと|ありますか|あります|ある|お願い(?:します)?|ください|したい|して|しまし(?:た|て)|します|する|しました|した|ですか|です|たい|下さい|ださい|ください|だよ|まで|だけ|から|持って|下さい|おねがい|頼む|よろし[くい]|[、。!?.,「」\sをがにのはでよぞねだっかて]/g,'')
    if(name==='白')name=''
-   if(!size&&!name)return {action:action==='in'?'new':'stop',message:'品名とサイズを話してください。',rows:[]}
+   if(!size&&!name&&!((action==='in'||action==='out'||action==='choose')&&num))return {action:action==='in'?'new':'stop',message:'品名とサイズを話してください。',rows:[]}
    const nk=nameKey(name),skey=specKey(size)
    const sameName=items.filter(x=>name&&equivalent(name,x.name))
    let possible=items.filter(x=>!name||equivalent(name,x.name)||nameKey(x.sheet)===nk)

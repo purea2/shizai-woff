@@ -198,6 +198,7 @@ function heading(x){const p=/エルボ|えるぼ/.test(x.name+x.sheet)?(/45/.tes
  const showAlt=()=>external.hidden=!embedded()||typeof sdk()?.openWindow!=='function'
  function keyboard(reason,focus=false){
    stopVoice()
+   reviewLayout(false)
    const restore=!heard.value.trim()&&priorSpeech?priorSpeech:'';priorSpeech=''
    listen.hidden=!Speech()&&!localMic?.enabled();showSetup(true)
    byKey.textContent='キーボードを開く'
@@ -207,7 +208,7 @@ function heading(x){const p=/エルボ|えるぼ/.test(x.name+x.sheet)?(/45/.tes
    voiceChoices()
    if(restore&&!heard.value)alternatives([restore])
  }
- byKey.onclick=()=>{cue('press');keyboard('',true)}
+ byKey.onclick=()=>{cue('press');if(v.classList.contains('hasReview')){v.classList.add('typingVoice');heard.after(result);heard.focus();heard.setSelectionRange(heard.value.length,heard.value.length);status('元の文を修正できます。入力すると、選んだ内容を置き換えます。');return}keyboard('',true)}
  external.onclick=async()=>{
    if(redirecting||saving)return
    const base=field?new URL(ctx.works?'/works/':'/',location.origin):new URL('./',location.href)
@@ -241,7 +242,7 @@ function heading(x){const p=/エルボ|えるぼ/.test(x.name+x.sheet)?(/45/.tes
  }
  function startLocal(){
    if(!v.open||saving||!localMic?.capable())return
-   stopVoice();priorSpeech=heard.value;alternatives([])
+   stopVoice();reviewLayout(false);priorSpeech=heard.value;alternatives([])
    const epoch=++speechVersion
    const ok=()=>v.open&&epoch===speechVersion
    setupMic.hidden=memo.hidden=resetMic.hidden=external.hidden=true
@@ -270,6 +271,7 @@ function heading(x){const p=/エルボ|えるぼ/.test(x.name+x.sheet)?(/45/.tes
  resetMic.onclick=()=>{localMic.reset();showSetup(false);cue('back');keyboard('端末内の認識を解除しました。',true)}
  function startVoice(){
    if(!v.open||recognition||saving||localMic?.active())return
+   reviewLayout(false)
    if(localMic?.enabled()){startLocal();return}
    showSetup(false)
    const Engine=Speech()
@@ -330,7 +332,7 @@ function heading(x){const p=/エルボ|えるぼ/.test(x.name+x.sheet)?(/45/.tes
    stopVoice();priorSpeech='';heard.value='';result.replaceChildren();alternatives([])
    listen.hidden=false;external.hidden=true;$('samples').open=false;byKey.textContent='キーボードを使う'
    listen.parentElement.before(setupMic.parentElement)
-   open('voice');showSetup(false)
+   reviewLayout(false);open('voice');showSetup(false)
    if(start||!Speech()&&!localMic?.enabled())startVoice()
    else{listen.innerHTML=mic+'話す';status('「話す」を押して、品名・サイズ・個数・操作を話してください。')}
  }
@@ -341,140 +343,281 @@ function heading(x){const p=/エルボ|えるぼ/.test(x.name+x.sheet)?(/45/.tes
  window.addEventListener('pagehide',stopVoice)
  $('talk').onclick=()=>guard(()=>openVoice())
  heard.oninput=()=>{if(!heard.value.trim())priorSpeech='';if(!recognition&&!localMic?.active()&&!saving){alternatives([]);voiceChoices()}}
- heard.onkeydown=e=>{if(e.key==='Enter'&&!e.isComposing){e.preventDefault();heard.blur();voiceChoices()}}
+ heard.onkeydown=e=>{if(e.key==='Enter'&&!e.isComposing&&!saving){e.preventDefault();heard.blur();if(v.classList.contains('hasReview'))reviewLayout(true);else voiceChoices()}}
  listen.onclick=()=>{cue('press');startVoice()}
  function offer(label,fn,style='outline'){
    const b=document.createElement('button');b.type='button';b.className='wide '+style
-   b.textContent=label;b.onclick=()=>{if(!saving){stopVoice();v.close();fn()}};result.append(b)
+   b.textContent=label;b.onclick=()=>{if(v.open&&!b.hidden&&b.isConnected&&!saving&&!recognition&&!localMic?.active()){stopVoice();v.close();fn()}};result.append(b)
  }
  function tip(t){if(t){const p=document.createElement('p');p.textContent=t;result.append(p)}}
- function confirmSpeech(x,d,edited=false){
-   const button=document.createElement('button'),error=document.createElement('div')
-   const delta=(d>0?'補充':'持ち出し')+' '+Math.abs(d)+'個'
-   button.id='voiceOK';button.type='button'
-   const title=document.createElement('strong'),change=document.createElement('span'),go=document.createElement('b')
-   title.textContent=x.name+'　'+x.spec
-   change.textContent=delta+'　'+x.qty+' → '+(x.qty+d)+'個'
-   go.textContent='OK・確定する'
-   error.className='issue';error.setAttribute('role','alert')
-   button.append(title,change,go)
-   const original=heard.value,expected=x.qty,site=siteForVoice()
-   button.onclick=async()=>{
-     if(saving||recognition||!v.open||button.disabled||!button.isConnected)return
-     const current=ctx.byId(x.id)
-     if(original!==heard.value||!current||current.qty!==expected||current.spec!==x.spec||current.name!==x.name||site!==siteForVoice()){
-       voiceChoices();status('在庫が変わりました。もう一度確認してください。');return
+ // 聞き取り結果は編集用。更新を送る操作は独立した確定ボタンだけにする。
+ function voiceCard(q){
+   const catalog=entry.catalog(ctx.items())
+   const idOf=x=>JSON.stringify([x.sheet,x.name])
+   const grouped=new Map()
+   const order=(a,b)=>entry.specKey(a.spec).localeCompare(entry.specKey(b.spec),'ja',{numeric:true})
+   for(const x of catalog){
+     const id=idOf(x)
+     if(!grouped.has(id))grouped.set(id,[])
+     grouped.get(id).push(x)
+   }
+   for(const rows of grouped.values())rows.sort(order)
+   const first=[...grouped.values()].map(g=>g[0])
+   const nameCount=new Map()
+   for(const x of first)nameCount.set(x.name,1+(nameCount.get(x.name)||0))
+   const label=x=>(nameCount.get(x.name)>1?ctx.label(x.sheet)+' ／ ':'')+x.name
+   const matches=first.filter(x=>q.name&&entry.equivalent(x.name,q.name))
+   const named=matches.filter(x=>entry.nameKey(q.name)===entry.nameKey(x.name))
+   const unique=named.length===1?named[0]:matches.length===1?matches[0]:null
+   const known=unique&&!q.unclearSize&&q.size?grouped.get(idOf(unique)).filter(x=>entry.specKey(x.spec)===entry.specKey(q.size)):[]
+   const selected=known.length===1?known[0]:null
+   const initial={key:unique?idOf(unique):'',id:selected?.id||'',size:q.unclearSize?'':q.size||'',
+     n:q.qty>0&&q.qty<=50?q.qty:0,dir:q.action==='in'?1:q.action==='out'?-1:0}
+   let state={...initial}
+   const here=siteForVoice(),original=heard.value
+   let changed=false,tab='',sequence=0,dispose=false,lastChoice=null
+   const editor=document.createElement('div')
+   editor.id='voiceEdit'
+   editor.innerHTML=
+     '<div class="vTools"><p class="vHint">違うところをタップして直せます</p><button type="button" id="vReset" hidden>聞き取り時に戻す</button></div>'+
+     '<div class="vPair">'+
+       '<button id="vName" type="button" aria-controls="vOptions"><small>品名</small><strong></strong></button>'+
+       '<button id="vSize" type="button" aria-controls="vOptions"><small>サイズ</small><strong></strong></button>'+
+     '</div>'+
+     '<div id="vOptions" hidden></div>'+
+     '<div id="vMode" role="group" aria-label="操作"><button id="vOut" type="button">持ち出し</button><button id="vIn" type="button">補充</button></div>'+
+     '<div id="vSteps" role="group" aria-label="個数">'+
+       '<button type="button" id="vLess" aria-label="1個減らす">−</button>'+
+       '<button id="vQty" type="button" aria-controls="vNumbers"></button>'+
+       '<button type="button" id="vMore" aria-label="1個増やす">＋</button>'+
+     '</div>'+
+     '<div id="vNumbers" hidden></div>'+
+     '<div id="vEffect" role="status"></div>'+
+     '<div id="vSend"></div><div id="vError" class="issue" role="alert"></div>'
+   result.replaceChildren(editor)
+   v.classList.add('hasReview')
+   const current=()=>editor.isConnected&&v.open&&!saving&&!dispose&&!recognition&&!localMic?.active()
+   const group=()=>grouped.get(state.key)||[]
+   const material=()=>group().find(x=>x.id===state.id)
+   const missing=()=>!state.key?'name':!material()?'size':!state.n?'qty':''
+   const ui={}
+   for(const el of editor.querySelectorAll('[id]'))ui[el.id]=el
+   const {vName,vSize,vQty,vLess,vMore,vOut,vIn,vOptions,vNumbers,vEffect,vSend,vError,vReset}=ui
+   const trigger={name:vName,size:vSize,qty:vQty}
+   if(!original.trim())vReset.textContent='最初から選び直す'
+   const marks=(b,on)=>b.setAttribute('aria-pressed',String(on))
+   function option(host,text,fn,pressed){
+     const b=document.createElement('button');b.type='button';b.textContent=text
+     if(pressed!==undefined)marks(b,pressed)
+     b.onclick=e=>{
+       if(!current()||!b.isConnected||b.disabled)return
+       if(e.detail>0)lastChoice={at:performance.now(),x:e.clientX,y:e.clientY}
+       cue('select');fn()
      }
-     saving=true;v.dataset.saving='1';error.textContent=''
-     const controls=[...v.querySelectorAll('button:not(:disabled),input:not(:disabled)')]
-     controls.forEach(b=>b.disabled=true);go.textContent='記録中…'
-     const finish=beginCue()
-     try{await ctx.adjust(current,d);v.close();finish('saved')}
-     catch(e){finish('error');error.textContent=ctx.errText(e)}
-     finally{
-       saving=false;delete v.dataset.saving
-       controls.forEach(b=>b.disabled=false);go.textContent='OK・確定する'
+     host.append(b);return b
+   }
+   const caption=(host,t)=>{
+     const p=document.createElement('p');p.textContent=t;host.append(p)
+   }
+   function showTab(k){
+     if(!current())return
+     heard.blur()
+     const key=k==='size'&&!state.key?'name':k
+     tab=tab===key?'':key
+     cue(tab?'open':'back');draw()
+   }
+   function select(k,fn){
+     if(!current())return
+     heard.blur()
+     const backTo=trigger[k]
+     const viaKeyboard=backTo&&document.activeElement?.closest('#vOptions,#vNumbers')
+     fn();changed=true
+     tab=missing()
+     draw()
+     if(viaKeyboard&&backTo)backTo.focus({preventScroll:true})
+   }
+   function listNames(){
+     caption(vOptions,'品名を選んでください')
+     const panel=document.createElement('div');panel.className='editChoices names';vOptions.append(panel)
+     const close=s=>entry.nameKey(s).replace(/白$/,'')
+     const near=first.filter(x=>close(x.name).length>1&&close(q.name).includes(close(x.name)))
+     const exists=first.filter(x=>grouped.get(idOf(x)).some(y=>y.qty>0))
+     const ordered=[...new Set([...matches,...near,...exists,...first])]
+     for(const m of ordered){
+       const key=idOf(m)
+       option(panel,label(m),()=>select('name',()=>{
+         state.key=key
+         const same=group().filter(x=>state.size&&entry.specKey(x.spec)===entry.specKey(state.size))
+         state.id=same.length===1?same[0].id:''
+       }),key===state.key)
      }
    }
-   result.append(button,error)
-   if(!edited){
-     const edit=document.createElement('button')
-     edit.type='button';edit.className='wide outline';edit.textContent='品名・サイズ・数を直す'
-     edit.onclick=()=>{if(!saving&&v.open){cue('select');correctSpeech({qty:Math.abs(d),action:d>0?'in':'out'},x,true)}}
-     result.append(edit)
+   function listSizes(){
+     caption(vOptions,q.unclearSize&&!state.id?'サイズが曖昧です。正しいサイズを選んでください。':'サイズを選んでください')
+     const panel=document.createElement('div');panel.className='editChoices sizes';vOptions.append(panel)
+     if(!q.size&&state.n&&group().some(x=>entry.specKey(x.spec)===state.n+'A')){
+       const old=state.n
+       const alt=option(panel,'「'+old+'個」は '+old+'A のこと',()=>select('size',()=>{
+         state.n=0;state.size=old+'A'
+         const same=group().filter(x=>entry.specKey(x.spec)===state.size)
+         state.id=same.length===1?same[0].id:''
+       }))
+       alt.className='asDiameter'
+     }
+     for(const x of group()){
+       const b=option(panel,x.spec||'規格なし',()=>select('size',()=>{state.id=x.id;state.size=x.spec}),x.id===state.id)
+       const small=document.createElement('small')
+       small.textContent=x.virtual?'定番・0個':'残り'+x.qty+'個'
+       b.append(small);b.setAttribute('aria-label',(x.spec||'規格なし')+'を選ぶ（残り'+x.qty+'個）')
+     }
+   }
+   function listCounts(){
+     caption(vNumbers,'何個ですか？')
+     const panel=document.createElement('div');panel.className='editChoices amounts';vNumbers.append(panel)
+     for(const n of [1,2,3,4,5,10,20,30,40,50]){
+       option(panel,n+'個',()=>select('qty',()=>{state.n=n}),n===state.n)
+     }
+     const write=document.createElement('div');write.className='vNumberCustom';vNumbers.append(write)
+     const input=document.createElement('input')
+     input.type='text';input.inputMode='numeric';input.enterKeyHint='done';input.autocomplete='off'
+     input.placeholder='1〜50';input.setAttribute('aria-label','別の個数を入力')
+     write.append(input)
+     const ok=option(write,'この数で確認',()=>select('qty',()=>{state.n=Number(input.value.normalize('NFKC'))}))
+     ok.disabled=true
+     input.oninput=()=>{ok.disabled=!/^(?:[1-9]|[1-4]\d|50)$/.test(input.value.normalize('NFKC'))}
+     input.onkeydown=e=>{if(e.key==='Enter'&&!e.isComposing){e.preventDefault();ok.click()}}
+   }
+   function saveButton(x,d){
+     const btn=document.createElement('button');btn.type='button'
+     btn.id='voiceOK';btn.textContent='OK・確定する'
+     btn.setAttribute('aria-describedby','vEffect')
+     const snapshot={id:x.id,sheet:x.sheet,name:x.name,spec:x.spec,qty:x.qty}
+     const round=sequence
+     btn.onclick=async e=>{
+       // 候補が閉じてボタンが指の下に移動した時、同じ場所への連打を保存にしない。
+       if(e.detail>0&&lastChoice&&performance.now()-lastChoice.at<390&&Math.hypot(e.clientX-lastChoice.x,e.clientY-lastChoice.y)<32)return
+       if(!current()||round!==sequence||btn.disabled||!btn.isConnected||tab||state.id!==snapshot.id||state.dir*state.n!==d)return
+       const live=ctx.byId(snapshot.id)
+       if(original!==heard.value||!live||Object.keys(snapshot).some(k=>live[k]!==snapshot[k])||here!==siteForVoice()){
+         dispose=true;vSend.replaceChildren();vError.textContent='在庫が変わりました。閉じて、最新の数を確認してください。'
+         cue('error');return
+       }
+       saving=true;v.dataset.saving='1';vError.textContent=''
+       const controls=[...v.querySelectorAll('button:not(:disabled),input:not(:disabled)')]
+       controls.forEach(b=>b.disabled=true);btn.textContent='記録中…'
+       const finish=beginCue()
+       try{await ctx.adjust(live,d);dispose=true;v.close();finish('saved')}
+       catch(e){
+         finish('error');vError.textContent=ctx.errText(e)
+         if(['uncertain','changed','no_item','duplicate','already','conflict','unavailable','not_signed_in','not_member','reverted'].includes(e.message)){
+           dispose=true;vSend.replaceChildren()
+         }
+       }finally{
+         saving=false;delete v.dataset.saving
+         controls.forEach(b=>b.disabled=false);btn.textContent='OK・確定する'
+       }
+     }
+     vSend.append(btn)
+   }
+   function draw(){
+     sequence++
+     vSend.replaceChildren();vError.textContent='';vEffect.replaceChildren()
+     const m=group()[0],x=material()
+     for(const k of Object.keys(trigger))trigger[k].setAttribute('aria-expanded',String(tab===k))
+     for(const [button,value] of [[vName,m?label(m):'選ぶ'],[vSize,x?x.spec||'規格なし':'選ぶ']]){
+       button.querySelector('strong').textContent=value
+     }
+     vName.setAttribute('aria-label','品名を変更　'+(m?label(m):'未選択'))
+     vSize.setAttribute('aria-label','サイズを変更　'+(x?x.spec||'規格なし':'未選択'))
+     vQty.setAttribute('aria-label','個数を変更　'+(state.n?state.n+'個':'未選択'))
+     vQty.classList.toggle('blank',!state.n);vQty.textContent=state.n?state.n+'個':'個数を選ぶ'
+     vLess.disabled=state.n<=1;vMore.disabled=state.n>=50
+     vLess.setAttribute('aria-disabled',String(vLess.disabled));vMore.setAttribute('aria-disabled',String(vMore.disabled))
+     marks(vOut,state.dir===-1);marks(vIn,state.dir===1)
+     vReset.hidden=!changed
+     editor.querySelector('.vHint').style.visibility=changed?'hidden':'visible'
+     for(const b of result.querySelectorAll(':scope > button'))b.hidden=changed||state.dir!==initial.dir
+     if((changed||tab)&&v.classList.contains('typingVoice')&&document.activeElement!==heard)reviewLayout(true)
+     vOptions.replaceChildren();vNumbers.replaceChildren()
+     vOptions.hidden=tab!=='name'&&tab!=='size';vNumbers.hidden=tab!=='qty'
+     if(tab==='name')listNames()
+     if(tab==='size')listSizes()
+     if(tab==='qty')listCounts()
+     const d=state.dir*state.n
+     const issue=!x?'':!state.dir?'持ち出しと補充のどちらですか？':!state.n?'個数を選んでください。':
+       x.qty+d<0?'残り'+x.qty+'個です。'+state.n+'個の持ち出しはできません。':x.qty+d>9999?'在庫の上限は9999個です。':''
+     vEffect.classList.toggle('vWarn',!!issue&&!!d)
+     if(x&&issue&&d){
+       const info=document.createElement('span'),gap=document.createElement('strong')
+       info.textContent='残り'+x.qty+'個'
+       gap.textContent=d<0?(-(x.qty+d))+'個不足':(x.qty+d-9999)+'個超過'
+       vEffect.append(info,gap)
+       if(!tab){
+         const note=document.createElement('div');note.className='vBlocked'
+         note.textContent=d<0?(x.qty?'持ち出せるのは'+x.qty+'個までです':'在庫がないため持ち出せません'):'在庫の上限は9999個です'
+         vSend.append(note)
+       }
+     }else if(x&&!issue){
+       const badge=document.createElement('span'),total=document.createElement('strong')
+       badge.textContent=(d>0?'補充':'持ち出し')+' '+state.n+'個'
+       total.textContent=x.qty+' → '+(x.qty+d)+'個'
+       vEffect.append(badge,total)
+       if(!tab)saveButton(x,d)
+     }else if(issue)vEffect.textContent=issue
+     else if(!tab)vEffect.textContent=state.key?'サイズを選んでください。':'品名を選んでください。'
+     if(x?.virtual)caption(vEffect,'補充を確定すると、この定番品を登録します。')
+   }
+   for(const [k,b] of Object.entries(trigger))b.onclick=()=>showTab(k)
+   for(const [b,d] of [[vOut,-1],[vIn,1]])b.onclick=()=>{
+     if(!current())return
+     heard.blur()
+     if(state.dir!==d){state.dir=d;changed=true;cue('select')}
+     tab=missing();draw()
+   }
+   for(const [b,step] of [[vLess,-1],[vMore,1]])b.onclick=()=>{
+     if(!current()||b.disabled)return
+     heard.blur()
+     const n=state.n+step
+     if(n<1||n>50)return
+     state.n=n;changed=true;cue('count')
+     tab=missing();draw()
+   }
+   vReset.onclick=()=>{
+     if(!current())return
+     state={...initial};changed=false;cue('back');tab=missing();draw()
+   }
+   const fixes=(q.fixes||[]).filter(f=>!f.includes('未選択'))
+   if(fixes.length)editor.querySelector('.vHint').textContent=fixes.join('、')+'として表示。違うところをタップできます。'
+   tab=missing();draw()
+ }
+ function reviewLayout(active){
+   v.classList.toggle('hasReview',active)
+   const typing=active&&document.activeElement===heard
+   v.classList.toggle('typingVoice',typing)
+   if(active){
+     if(!typing){
+       if(result.nextElementSibling!==listen.parentElement)listen.parentElement.before(result)
+       if(setupMic.parentElement.previousElementSibling!==listen.parentElement)listen.parentElement.after(setupMic.parentElement)
+     }
+     if(typing&&heard.nextElementSibling!==result)heard.after(result)
+     byKey.textContent='文字で直す'
+     if(!typing)v.scrollTop=0
+   }else{
+     if(heard.nextElementSibling!==result)heard.after(result)
+     byKey.textContent='キーボードを使う'
    }
  }
- // 聞こえた項目は残す。推測した品名や曖昧な口径は、本人が選ぶまで採用しない。
- function correctSpeech(q,initial=null,force=false){
-   const all=entry.catalog(ctx.items())
-   const key=x=>JSON.stringify([x.sheet,x.name])
-   const groups=new Map()
-   for(const x of all){
-     if(!groups.has(key(x)))groups.set(key(x),[])
-     groups.get(key(x)).push(x)
+ function beginEdits(q){
+   reviewLayout(true);voiceCard(q)
+ }
+ function manualOption(q={},title='タップで入力する'){
+   const b=document.createElement('button')
+   b.type='button';b.id='vManual';b.className='wide outline';b.textContent=title
+   b.onclick=()=>{
+     if(!v.open||saving||recognition||localMic?.active()||!b.isConnected)return
+     heard.blur();cue('select');beginEdits(q)
    }
-   const choices=[...groups.values()].map(g=>g[0])
-   const family=x=>entry.nameKey(x).replace(/白$/,'')
-   const likely=choices.filter(x=>q.name&&entry.equivalent(x.name,q.name))
-   const near=choices.filter(x=>q.name&&family(x.name).length>=2&&family(q.name).includes(family(x.name)))
-   const options=likely.length?likely:near.length?near:choices
-   if(!choices.length||!force&&!likely.length&&!near.length&&!q.size)return false
-   let source=initial?key(initial):likely.length===1?key(likely[0]):''
-   let size=initial?.spec||(!q.unclearSize?q.size:'')||'',chosen=initial?.id||''
-   let count=q.qty>0&&q.qty<=50?q.qty:0
-   let dir=q.action==='in'?1:q.action==='out'?-1:0
-   let view=force?'qty':''
-   const button=(parent,label,fn,on)=>{
-     const b=document.createElement('button')
-     b.type='button';b.textContent=label
-     if(typeof on==='boolean')b.setAttribute('aria-pressed',String(on))
-     b.onclick=()=>{if(saving||!v.open||!b.isConnected)return;cue('select');fn()}
-     parent.append(b)
-     return b
-   }
-   function paint(){
-     result.replaceChildren()
-     let matches=groups.get(source)||[]
-     matches.sort((a,b)=>entry.specKey(a.spec).localeCompare(entry.specKey(b.spec),'ja',{numeric:true}))
-     const selected=matches.filter(x=>chosen?x.id===chosen:size&&entry.specKey(x.spec)===entry.specKey(size))
-     const x=selected.length===1?selected[0]:null
-     const heading=matches[0]?.name||'品名'
-     const section=document.createElement('div');section.id='voiceEdit'
-     result.append(section)
-     const nav=document.createElement('div');nav.className='editFields';section.append(nav)
-     const tab=view||(!source?'name':!x?'size':!count?'qty':!dir?'action':'')
-     const field=(k,label)=>button(nav,label,()=>{view=k;paint()},tab===k)
-     field('name',heading)
-     field('size',x?x.spec||'規格なし':'サイズ')
-     field('qty',count?count+'個':'個数')
-     field('action',dir<0?'持ち出し':dir>0?'補充':'操作')
-     const msg=t=>{const p=document.createElement('p');p.textContent=t;section.append(p)}
-     const picks=document.createElement('div');picks.className='editChoices '+({name:'names',size:'sizes',qty:'amounts'}[tab]||'')
-     const next=fn=>()=>{fn();view='';paint()}
-     if(tab==='name'){
-       msg('どの資材ですか？')
-       const order=[...new Set([...options,...choices])]
-       for(const i of order){
-         const label=choices.some(a=>a!==i&&a.name===i.name)?ctx.label(i.sheet)+' ／ '+i.name:i.name
-         button(picks,label,next(()=>{source=key(i);chosen=''}),source===key(i))
-       }
-     }else if(tab==='size'){
-       if(!matches.length){view='name';return paint()}
-       msg(q.unclearSize?'サイズが曖昧です。正しいサイズを選んでください。':'どのサイズですか？')
-       if(!q.size&&count&&matches.some(x=>entry.specKey(x.spec)===count+'A')){
-         button(picks,'「'+count+'個」は '+count+'A のこと',next(()=>{size=count+'A';chosen='';count=0}))
-       }
-       for(const i of matches){
-         const b=button(picks,(i.spec||'規格なし')+' · '+i.qty+'個',next(()=>{size=i.spec;chosen=i.id}),x===i)
-         b.setAttribute('aria-label',(i.spec||'規格なし')+'を選ぶ（残り'+i.qty+'個）')
-       }
-     }else if(tab==='qty'){
-       msg('何個ですか？'+(x?'　残り '+x.qty+'個':''))
-       for(const n of [1,2,3,4,5,10])button(picks,n+'個',next(()=>{count=n}),n===count)
-       const input=document.createElement('input')
-       input.type='text';input.inputMode='numeric';input.enterKeyHint='done'
-       input.autocomplete='off';input.placeholder='1〜50';input.setAttribute('aria-label','別の個数を入力')
-       picks.append(input)
-       const set=button(picks,'この数で確認',next(()=>{count=Number(input.value.normalize('NFKC'))}))
-       set.disabled=true
-       input.oninput=()=>{set.disabled=!/^([1-9]|[1-4]\d|50)$/.test(input.value.normalize('NFKC'))}
-       input.onkeydown=e=>{if(e.key==='Enter'&&!e.isComposing){e.preventDefault();set.click()}}
-     }else if(tab==='action'){
-       msg('持ち出しと補充のどちらですか？')
-       button(picks,'持ち出し',next(()=>{dir=-1}),dir===-1)
-       button(picks,'補充',next(()=>{dir=1}),dir===1)
-     }else if(x){
-       if(x.qty+dir*count<0)return msg('残り'+x.qty+'個です。上の個数かサイズを直してください。')
-       if(x.qty+dir*count>9999)return msg('上限の9999個を超えます。個数を直してください。')
-       if(x.virtual)msg('確定すると、この定番品を登録します。')
-       heard.value=x.name+' '+x.spec+'を'+count+'個'+(dir<0?'持ち出し':'補充')
-       status('選んだ内容に直しました。残りの数を確認してください。')
-       alternatives([])
-       confirmSpeech(x,dir*count,true)
-     }
-     if(picks.childElementCount)section.append(picks)
-   }
-   paint();return true
+   result.append(b)
  }
  function voiceChoices(){
    result.replaceChildren()
@@ -482,74 +625,39 @@ function heading(x){const p=/エルボ|えるぼ/.test(x.name+x.sheet)?(/45/.tes
    const recovery=setupMic.parentElement
    if(text){if(recovery.previousElementSibling!==result)result.after(recovery)}
    else if(recovery.nextElementSibling!==listen.parentElement)listen.parentElement.before(recovery)
-   if(!text||saving||recognition||localMic?.active())return
+   if(saving||recognition||localMic?.active())return
+   if(!text){reviewLayout(false);manualOption();return}
    const pool=ctx.items(),q=entry.understand(text,pool)
-   const {action,rows,name,size,qty,exact,fixes}=q
-   if(action==='support')return offer('質問する',()=>openSupport(text),'primary')
-   if(action==='stop')return tip(q.message)
-   if(action==='new')return offer('＋ 新しい資材を足す',()=>draft(),'primary')
+   const {action,rows,name,size,qty}=q
    const desc=x=>(entry.equivalent(ctx.label(x.sheet),x.name)?'':ctx.label(x.sheet)+' ／ ')+x.name+' '+x.spec
-   const summary=x=>desc(x)+'　現在 '+x.qty+'個'
-   if(fixes.length)tip(fixes.join('、')+'として表示しました。')
-   const sign=action==='in'?1:-1
-   if(action==='remove'){
-     if(!rows.length)return tip('該当する資材がありません。削除する品名とサイズを確認してください。')
-     tip('削除する行を選んでください。')
-     for(const x of rows)offer(summary(x),()=>remove(x))
-     return
-   }
-   if(!q.query&&!q.newItem&&!(exact&&qty&&action!=='choose')){
-     const sample=action==='in'&&!q.unclearSize&&name&&size&&qty&&qty<=50&&entry.catalog(pool).find(x=>x.virtual&&entry.equivalent(x.name,name)&&entry.specKey(x.spec)===entry.specKey(size))
-     if(sample){
-       tip('確定すると、この定番品を登録します。')
-       return confirmSpeech(sample,qty)
+   // 在庫照会・削除・相談から直接増減へ進めない。
+   if(action==='support'||action==='stop'||action==='new'||action==='remove'||action==='find'&&(q.query||!qty&&!q.fixes?.length&&!q.unclearSize)){
+     reviewLayout(false)
+     if(action==='support')return offer('質問する',()=>openSupport(text),'primary')
+     if(action==='stop'){tip(q.message);manualOption({},'タップで入力し直す');return}
+     if(action==='new')return offer('＋ 新しい資材を足す',()=>draft(),'primary')
+     if(action==='remove'){
+       if(!rows.length){tip('該当する資材がありません。削除する品名とサイズを確認してください。');return}
+       tip('削除する行を選んでください。')
+       for(const x of rows)offer(desc(x)+'　現在 '+x.qty+'個',()=>remove(x))
+       return
      }
-     if((action!=='find'||qty||fixes.length||q.unclearSize)&&!(action==='in'&&name&&!q.sameName.length&&!rows.length&&!q.unclearSize)&&correctSpeech(q))return
-   }
-   if(action==='find'){
+     if(!q.query)manualOption(q,'品名・サイズ・個数をタップで選ぶ')
      for(const x of rows)offer(desc(x)+'　残り '+x.qty+'個',()=>ctx.search(x))
      if(!rows.length){
        tip('登録済みの資材が見つかりません。聞き取り結果を確認してください。')
-       if(name&&!fixes.length)offer('＋ '+name+' '+size+' を新しく登録',()=>draft(null,size,'',name))
+       if(name&&!q.query)offer('＋ '+name+' '+size+' を新しく登録',()=>draft(null,size,'',name))
      }
      return
    }
-   if(!rows.length&&action!=='in'){
-     tip('登録済みの資材が見つかりません。品名やサイズを直してください。')
-     return
-   }
-   if(exact&&qty&&action!=='choose'){
-     const x=rows[0],after=x.qty+sign*qty
-     if(qty<=50&&after>=0&&after<=9999)return confirmSpeech(x,sign*qty)
-     tip(after<0?x.name+' '+x.spec+' は残り'+x.qty+'個です。'+qty+'個の持ち出しはできません。':after>9999?'在庫が上限の9999個を超えます。':'1回に変更できるのは50個までです。')
-     if(x.qty||sign>0)offer('数を直す',()=>adjust(x,sign,''))
-     return
-   }
-   if(rows.length){
-     tip(action==='choose'?'持ち出しと補充のどちらですか？':!size&&qty?qty+'個を'+(sign>0?'補充':'持ち出し')+'。どのサイズですか？':!qty?'資材を選び、個数を入れてください。':'資材を選んで数を確認してください。')
-     for(const x of rows){
-       const choice=dir=>{
-         const delta=dir*(qty||0)
-         const count=qty?'　'+qty+'個':''
-         const after=qty?'　'+x.qty+' → '+(x.qty+delta)+'個':'　現在'+x.qty+'個'
-         if(dir<0&&x.qty<Math.max(1,qty)){
-           tip(x.name+' '+x.spec+'　残り'+x.qty+'個（不足）')
-           if(x.qty)offer(desc(x)+'　持ち出す数を修正',()=>adjust(x,-1,''))
-         }else offer(desc(x)+'　'+(dir<0?'持ち出し':'補充')+count+after,()=>adjust(x,dir,qty||''),exact?'primary':'outline')
-       }
-       if(action==='choose'){choice(-1);choice(1)}else choice(sign)
-     }
-   }
-   if(action==='in'){
+   beginEdits(q)
+   if(action==='in'&&name&&!q.unclearSize){
      const groups=new Map(q.sameName.map(x=>[JSON.stringify([x.sheet,x.name]),x]))
-     for(const x of groups.values()){
-       if(!size||!rows.some(z=>z.name===x.name&&z.sheet===x.sheet))offer('＋ '+ctx.label(x.sheet)+' ／ '+x.name+'　'+size+' サイズ追加',()=>draft(x,size,qty||''))
+     const candidate=entry.catalog(pool).some(x=>entry.equivalent(x.name,name)&&entry.specKey(x.spec)===entry.specKey(size))
+     if(!candidate&&size){
+       for(const x of groups.values())offer('＋ '+x.name+' '+size+' をサイズ追加',()=>draft(x,size,qty||''))
      }
-     if(name&&(!rows.length&&!groups.size||q.newItem)){
-       const sample=entry.catalog(pool).find(x=>x.virtual&&entry.equivalent(x.name,name)&&entry.specKey(x.spec)===entry.specKey(size))
-       if(sample&&!q.unclearSize&&qty&&qty<=50)return confirmSpeech(sample,qty)
-       offer('＋ '+name+' '+size+' を登録',()=>draft(null,size,qty||'',name),'primary')
-     }
+     if(!candidate&&!groups.size||q.newItem)offer('＋ '+name+' '+size+' を新しく登録',()=>draft(null,size,qty||'',name))
    }
  }
  // まずその場で答え、送信は内容の確認後だけ。
@@ -594,10 +702,7 @@ function heading(x){const p=/エルボ|えるぼ/.test(x.name+x.sheet)?(/45/.tes
  #voice #result:empty{margin:0 0 10px}
  #voice #result p{margin:7px 0;color:#435c75;line-height:1.55}
  #voice #result button{overflow-wrap:anywhere;min-height:46px;line-height:1.5}
- #voice #voiceOK{background:#125ead;border:1px solid #125ead;color:white;border-radius:15px;padding:13px;display:grid;grid-template-columns:minmax(0,1fr);justify-items:start;gap:3px;text-align:left}
- #voice #voiceOK strong{font-size:19px;font-weight:750}
- #voice #voiceOK span{font-size:18px;font-weight:650;font-variant-numeric:tabular-nums}
- #voice #voiceOK b{font-size:16px;display:block;width:100%;margin-top:8px;text-align:center;background:#fff;color:#145ba6;border-radius:9px;padding:9px}
+
  #voice #result .issue:empty{display:none}
  #voice #otherWords{padding:10px 0;color:#536679;font-size:14px}
  #voice #otherWords button{width:100%;margin:5px 0 0}
@@ -616,35 +721,77 @@ function heading(x){const p=/エルボ|えるぼ/.test(x.name+x.sheet)?(/45/.tes
    #voice #listen,#voice #speakByKey{padding:9px 6px;font-size:14px}
  }
  @media(prefers-reduced-motion:reduce){#listen.live{animation:none}.tag.enter{animation:none}}
- #voiceEdit{padding:10px 0 3px}
- #voiceEdit .editFields,#voiceEdit .editChoices{display:flex;align-items:stretch;flex-wrap:wrap;gap:6px}
- #voiceEdit .editFields{padding:7px;border-radius:14px;background:#e9f3ff}
- #voice #voiceEdit .editFields button,#voice #voiceEdit .editChoices button{width:auto;flex:1 1 auto;font-size:15px;line-height:1.3;white-space:nowrap;min-width:48px;max-width:100%;margin:0;padding:9px 10px;font-weight:650;overflow-wrap:anywhere;color:#164773;border:1px solid #b6d1eb;background:#fff;border-radius:10px}
- #voice #voiceEdit .editFields button:first-child{flex-basis:100%;white-space:normal}
- #voice #voiceEdit .editChoices button{white-space:normal}
- #voice #voiceEdit .editChoices{padding:0 1px 4px}
- #voice #voiceEdit .editChoices.names{max-height:32vh;max-height:32dvh;overflow:auto}
- #voice #voiceEdit .editChoices.sizes button{flex:1 1 30%;padding:7px 3px;font-size:14px}
- #voice #voiceEdit .editChoices.amounts button:not(:last-child){flex:1 1 26%}
- #voice #voiceEdit .editChoices.amounts input{flex:1 1 26%}
- #voice .place{line-break:strict;text-wrap:balance}
- #voice .top{margin:0 0 6px}
- #voice .speechPrivacy{font-size:13px}
- #voice .speechActions{margin:8px 0}
- #voice #result{margin:7px 0}
- #voice .recovery{margin:6px 0}
- #voice .recovery:has(button[hidden]){display:none}
- #voice #voiceOK{margin-top:6px}
- #voice #voiceStatus{margin:6px 0 10px}
- #voice #voiceStatus:empty{display:none}
+ #voice{overscroll-behavior:contain;scroll-padding:64px 0 22px}
+ #voice .top{position:sticky;top:-16px;z-index:2;padding-block:4px;background:white;margin:0 0 5px}
  #voice .top .close{width:44px;height:44px}
- #voice #voiceEdit .editFields button{font-size:14px}
- #voice #voiceEdit .editChoices button{font-size:15px}
- #voice #voiceEdit .editChoices input{flex:1 1 42%;min-width:84px;width:0;min-height:46px;padding:8px;margin:0}
- #voice #voiceEdit .editFields button[aria-pressed="true"],#voice #voiceEdit .editChoices button[aria-pressed="true"]{background:#165b9d;color:white;border-color:#165b9d}
- #voice #voiceEdit .editChoices button:disabled{opacity:.45}
- #voice #voiceEdit button:focus-visible{outline:3px solid #efaa21;outline-offset:-3px}
- #voice #voiceEdit p{margin:12px 1px 8px;font-size:15px;color:#184571;font-weight:650}
+ #voice .place{line-break:strict;text-wrap:balance}
+ #voice .speechActions{margin:9px 0}
+ #voice #voiceStatus{margin:6px 0 10px}
+ #voice #voiceStatus:empty,#voice [hidden]{display:none!important}
+ #voice #result{margin:8px 0}
+ #voice .recovery{margin:6px 0}
+ #voice.hasReview:not(.typingVoice) #heard,#voice.hasReview:not(.typingVoice) #voiceStatus{display:none}
+ #voice.hasReview #listen,#voice.hasReview #speakByKey,#voice.hasReview #listen[hidden]+#speakByKey{background:#fff;color:#165880;border:1px solid #bdd3e9;border-radius:12px;padding:9px 3px;font-size:14px;min-height:45px}
+ #voice.hasReview #listen svg{width:17px;height:17px}
+ #voice #voiceEdit{padding:0;color:#102e4c;--ink:#124e88;--rim:#b4cde6;--blue:#155eab;--quiet:#51647f}
+ #voice #voiceEdit button{width:auto;min-width:0;max-width:100%;margin:0;font-size:16px;line-height:1.3;padding:10px 8px;white-space:normal;overflow-wrap:anywhere;min-height:48px;border:1px solid var(--rim);border-radius:12px;font-weight:650;color:var(--ink);background:#fff;touch-action:manipulation}
+ #voice #voiceEdit button:focus-visible{outline:3px solid #edab15;outline-offset:-3px}
+ #voice #voiceEdit button:disabled{opacity:.5}
+ #voice #voiceEdit button:active:not(:disabled){background:#e1f0ff;transform:scale(.98)}
+ #voice #voiceEdit .vTools{display:grid;align-items:center;min-height:44px;margin-bottom:6px}
+ #voice #voiceEdit .vTools>*{grid-area:1/1}
+ #voice #voiceEdit .vHint{font-size:14px;line-height:1.5;color:var(--quiet);margin:0 0 9px}
+ #voice #voiceEdit .vPair{display:grid;grid-template-columns:minmax(0,1.65fr) minmax(0,1fr);gap:8px}
+ #voice #voiceEdit .vPair button{display:grid;align-content:center;justify-items:stretch;justify-content:stretch;gap:3px;padding:10px 23px 10px 12px;text-align:left;position:relative}
+ #voice #voiceEdit .vPair button small{font-size:12px;font-weight:600;color:var(--quiet)}
+ #voice #voiceEdit .vPair button strong{font-size:18px;font-weight:730;color:#123d69;line-height:1.4}
+ #voice #voiceEdit button[aria-expanded=true]{background:#e8f3ff;border-color:var(--blue);box-shadow:inset 0 0 0 1px var(--blue)}
+ #voice #voiceEdit button[aria-expanded]::after{content:'';width:7px;height:7px;border:solid currentColor;border-width:0 2px 2px 0;transform:rotate(45deg);position:absolute;right:12px;top:calc(50% - 6px)}
+ #voice #voiceEdit button[aria-expanded=true]::after{transform:rotate(225deg);top:calc(50% - 2px)}
+ #voice #voiceEdit #vMode,#voice #voiceEdit #vSteps{display:grid;gap:8px;margin-top:10px}
+ #voice #voiceEdit #vMode{grid-template-columns:1fr 1fr}
+ #voice #voiceEdit #vMode button{font-size:17px}
+ #voice #voiceEdit button[aria-pressed=true]{background:var(--blue);border-color:var(--blue);color:white}
+ #voice #voiceEdit #vIn[aria-pressed=true]{background:#006d59;border-color:#006d59}
+ #voice #voiceEdit #vMode button[aria-pressed=true]::before{content:'';display:block;width:10px;height:5px;transform:translateY(-2px) rotate(-45deg);border:solid white;border-width:0 0 2px 2px;margin-right:2px}
+ #voice #voiceEdit #vSteps{grid-template-columns:minmax(52px,1fr) minmax(114px,2.35fr) minmax(52px,1fr)}
+ #voice #voiceEdit #vSteps button{font-weight:700;font-size:26px;line-height:1.15;min-height:57px;position:relative;font-variant-numeric:tabular-nums}
+ #voice #voiceEdit #vSteps #vLess{background:#fff4f1;border-color:#f3c5b6;color:#a83422}
+ #voice #voiceEdit #vSteps #vMore{background:#e6f7ef;border-color:#9cd2bb;color:#076443}
+ #voice #voiceEdit #vSteps #vQty{font-size:23px;padding-inline:4px 21px}
+ #voice #voiceEdit #vSteps #vQty.blank{font-size:15px}
+ #voiceEdit #vOptions,#voiceEdit #vNumbers{padding:8px;margin-top:8px;border-radius:14px;background:#eff5fc}
+ #voice #voiceEdit p{font-size:14px;margin:0 0 8px;text-align:left}
+ #voice #voiceEdit .editChoices{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+ #voice #voiceEdit .editChoices.names{grid-template-columns:repeat(2,minmax(0,1fr));max-height:35vh;max-height:35dvh;overflow:auto;scroll-padding:5px}
+ #voice #voiceEdit .editChoices.amounts{grid-template-columns:repeat(5,minmax(0,1fr))}
+ #voice #voiceEdit .editChoices button{font-size:15px;padding:7px 3px}
+ #voice #voiceEdit .editChoices.sizes button{display:flex;flex-direction:column;gap:1px}
+ #voice #voiceEdit .editChoices.sizes button small{font-size:12px;font-weight:550}
+ #voice #voiceEdit .asDiameter{grid-column:1/-1}
+ #voice #voiceEdit .vNumberCustom{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.6fr);gap:7px;margin-top:7px}
+ #voice #voiceEdit .vNumberCustom input{width:100%;min-width:0;margin:0;text-align:center}
+ #voice #voiceEdit #vEffect{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;border-radius:11px;gap:5px 12px;background:#ecf4ff;color:#123d69;line-height:1.45;padding:12px;margin:10px 0 0;font-size:15px;font-weight:650;overflow-wrap:anywhere}
+ #voice #voiceEdit #vEffect:empty,#voiceEdit #vSend:empty{display:none}
+ #voice #voiceEdit #vEffect p{margin:0;font-weight:500;font-size:13px;flex-basis:100%}
+ #voice #voiceEdit #vEffect strong{font-size:20px;letter-spacing:.015em;font-variant-numeric:tabular-nums}
+ #voice #voiceEdit #vEffect.vWarn{color:#952c1e;background:#fff2ed}
+ #voice #voiceEdit #voiceOK{margin-top:12px;width:100%;min-height:54px;font-weight:750;font-size:18px;color:#fff;background:var(--blue);border-color:var(--blue)}
+ #voice #voiceEdit .vTools .vHint{margin:0}
+ #voice #voiceEdit .vBlocked{min-height:54px;margin-top:12px;display:grid;place-items:center;text-align:center;padding:6px;border-radius:12px;background:#f3f5f9;color:#7d3824;font-weight:650;font-size:15px;line-height:1.4}
+ #voice #voiceEdit #voiceOK:active{background:#103f76}
+ #voice #voiceEdit #vReset{border:0;min-height:44px;padding:6px;font-size:14px;justify-self:center;margin:0 auto;color:#285a91;text-decoration:underline;text-underline-offset:3px}
+ #voice #voiceEdit #vError:not(:empty){padding:10px 0;line-height:1.55}
+ #voice #voiceEdit #vError:empty{display:none}
+ @media(max-width:360px){
+   #voice #voiceEdit .vPair button{padding:9px 20px 9px 9px}
+   #voice #voiceEdit .vPair button strong{font-size:16px}
+   #voice #voiceEdit .editChoices button{font-size:14px}
+   #voice #voiceEdit .editChoices.amounts button{font-size:14px;padding-inline:1px}
+   #voice #voiceEdit #vEffect{padding:11px 9px}
+   #voice #voiceEdit #vEffect strong{font-size:18px}
+ }
+ @media(max-height:560px){#voice .top{position:relative;top:0}}
  header #infoOpen[hidden],header #have[hidden]{display:none!important}
  #infoMenu #homeGuide{margin:2px 0 10px}
  #infoMenu #supportOpen{margin:0 0 4px;min-height:48px}
@@ -671,7 +818,7 @@ function heading(x){const p=/エルボ|えるぼ/.test(x.name+x.sheet)?(/45/.tes
    <button class="wide primary" id="previewMessage" disabled>とわさんに送る内容を確認</button>
   </div>
   <div id="supportPreview" hidden>
-    <p>自動通知の接続準備中です。送れない場合は、内容をコピーしてとわさんのLINE WORKS個人宛てに送ってください。</p>
+    <p>「記録して送る」を押すと、受付結果が出ます。送信できない場合は「内容をコピー」で、とわさんのLINE WORKS個人トークに貼り付けてください。</p>
     <button type="button" id="copyQuestion" class="wide">内容をコピー</button>
     <div id="reviewText"></div><div class="muted">現場のグループには送りません。パスワードや連絡先は書かないでください。</div>
     <div class="buttons"><button id="reviseMessage">書き直す</button><button class="primary" id="sendMessage">記録して送る</button></div>
@@ -680,12 +827,13 @@ function heading(x){const p=/エルボ|えるぼ/.test(x.name+x.sheet)?(/45/.tes
   <button id="supportDone" class="wide primary" hidden>閉じる</button>`)
  const support=$('support'),question=$('questionBody')
  const answers=[
+  [/(?=.*(?:音声|聞き取|マイク|聞き間違))(?=.*(?:違|間違|まちが|直し|直す|修正|訂正|変え|もど|戻|やり直|ミス))/,'確定前なら、違う品名・サイズ・個数をタップして直せます。個数は＋と−でも変えられます。持ち出し・補充と残りを見て確定します。確定後なら「最近の記録」でその1件の「戻す」を2回押します。'],
   [/ログイン|認証/,'ログイン中はそのまま在庫が開きます。初回や期限切れのときは本人確認が必要です。'],
   [/ホーム画面|ショートカット/,'右上のⓘにある「ホーム画面に追加」から追加できます。追加済みの場合は表示されません。'],
   [/間違|まちが|元に戻|取消|取り消|やり直|もどし/,'「最近の記録」で該当する増減の「戻す」を押し、内容を確認してもう一度押します。削除した行は新規登録してください。'],
   [/消した行|消した資材|消してしま|消えた|削除済/,'「最近の記録」で削除時の品名と残数を確認し、「新しい資材」から登録し直してください。'],
   [/注文|撮影|写真|一括|一気|読[みめ]取/ ,'「注文書を撮影」から撮影するか写真を選び、品名・サイズ・数量を確認します。届いた分だけ選び、「入荷を確認」から「一括で反映」を押します。'],
-  [/マイク|音声|話す|聞き取/,'「音声入力」を押すと聞き取りが始まります。許可を求められたら許可して、品名・サイズ・個数・操作を話してください。残りを見て「OK・確定する」を押します。反応しない場合は「この端末のマイクで話す」が出ていたら押してください。キーボードのマイクでも入力できます。'],
+  [/マイク|音声|話す|聞き取/,'「音声入力」を押すと聞き取りが始まります。許可を求められたら許可して、品名・サイズ・個数・操作を話してください。違う品名・サイズ・個数をタップすると選び直せます。個数は＋と−でも直せます。持ち出しと補充を切り替え、残りを確認して「OK・確定する」を押します。反応しない場合は「この端末のマイクで話す」が出ていたら押してください。キーボードのマイクでも入力できます。'],
   [/消す|削除|消したい|いらない/,'行ごと消す場合は右の「削除」を押し、残数を確認します。数だけ減らす場合は在庫の数字を押して「持ち出し」を選びます。'],
   [/サイズ|規格|口径/,'品名の右にある「サイズ追加」を押し、規格と数量を入力します。登録済みなら在庫数を押して補充します。'],
   [/現場.*(追加|切替|変え|切り替え|選ぶ|違う)/,'使いたい現場のLINEグループにある専用リンクから開いてください。新しい現場の登録は、とわさんに現場名をお知らせください。'],
