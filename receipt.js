@@ -22,6 +22,7 @@ window.mountReceipts=function(ctx){
    const hits=book.resolve(subject,ctx.items())
    const n=row.n||(qty?.[2]||(!row.unsure&&!/[¥￥円.,]|単価|価格|金額/.test(raw))?qty?.[1]:'')||''
    if(hits.length!==1){
+     if(/(?:J|ジェイ|ジェー)[ー‐‑−-]?ハウジング/i.test(subject.replace(/\s/g,'')))return {...row,name:'',size:'',n}
      if(hits.length>1&&row.name&&!ctx.items().some(x=>window.StockEntry.equivalent(row.name,x.name)&&window.StockEntry.specKey(row.size)===window.StockEntry.specKey(x.spec)))return {...row,name:'',n}
      return {...row,n}
    }

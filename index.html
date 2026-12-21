@@ -251,6 +251,7 @@ body.stockReady .titleRow h1{display:flex;align-items:center;gap:8px}
 #main .ed .spec{overflow-wrap:anywhere}
 #sortPanel #sortList[hidden],#sortPanel #innerTools,#sortPanel #sortMode{display:none!important}
 
+.stockDialog .top h3,.tag h2{text-wrap:balance;overflow-wrap:anywhere}.stockDialog .top button{flex-shrink:0}
 </style>
 </head>
 <body>
@@ -338,11 +339,11 @@ body.stockReady .titleRow h1{display:flex;align-items:center;gap:8px}
 
 <script charset="utf-8" src="https://static.worksmobile.net/static/wm/woff/edge/3.7.4/sdk.js"></script>
 <script src="config.js"></script>
-<script src="stock.js?c=24"></script>
+<script src="stock.js?c=25"></script>
 <script src="device.js?c=8"></script>
 <script src="materials.js?c=24"></script>
 <script src="snd.js?c=8"></script>
-<script src="receipt.js?c=24"></script>
+<script src="receipt.js?c=25"></script>
 <script src="lessons.js?c=8"></script>
 <script>
 {
@@ -447,7 +448,7 @@ body.stockReady .titleRow h1{display:flex;align-items:center;gap:8px}
   menu.insertAdjacentHTML('beforeend','<details id="referenceBooks"><summary>メーカー資料・規格一覧</summary><a href="https://www.npr-riken.co.jp/piping/support/catalog/pdf/4-catalog03.pdf#page=3" target="_blank" rel="noopener noreferrer">ZD継手 ↗</a><a href="https://www.eslontimes.com/document/detail/3/46/" target="_blank" rel="noopener noreferrer">エスロハイパーAWシリーズ ↗</a><a href="https://www.npr-riken.co.jp/piping/support/catalog/pdf/9_1-catalog09.pdf#page=10" target="_blank" rel="noopener noreferrer">トップジョイント ↗</a><button id="refCsv" type="button" class="wide">規格一覧を保存（CSV）</button></details>')
   $('refCsv').onclick=()=>{
     const escapeCell=v=>'"'+String(v??'').replace(/^[=+@-]/,"'$&").replaceAll('"','""')+'"'
-    const records=directory.browse([]).map(x=>[x.sheet,x.name,x.spec,x.unit,x.cat?.part,x.cat?.model,x.cat?.alternative,x.cat?.pdf])
+    const records=directory.browse([]).map(x=>[x.sheet,x.name,x.spec,x.unit,x.cat?.part,x.cat?.model,x.j?.alt||x.cat?.alternative,x.cat?.pdf])
     records.unshift(['分類','品名','規格','単位','品番','型式','別呼称','PDFページ'])
     const a=document.createElement('a')
     a.href=URL.createObjectURL(new Blob(['\ufeff',records.map(r=>r.map(escapeCell).join(',')).join('\r\n')],{type:'text/csv;charset=utf-8'}))
@@ -475,7 +476,9 @@ body.stockReady .titleRow h1{display:flex;align-items:center;gap:8px}
   function inspect(x){
     const c=x.cat
     dialog.innerHTML='<div class="top"><h3>'+esc(what(x))+'</h3><button id="specDone" type="button" aria-label="閉じる">×</button></div>'+
-      '<p>'+[x.section,...x.tree].map(esc).join(' › ')+'</p>'+
+      (x.j?'':'<p>'+[x.section,...x.tree].map(esc).join(' › ')+'</p>')+
+      (x.j?'<p>'+esc(x.spec+' ・ '+x.j.alt)+'</p><p>耐塩素ゴムパッキン（EPDM）<br>ボルト・ナット　'+esc(x.j.bolt)+'</p>':'')+
+      (!x.virtual&&x.sheet!==x.section?'<p>登録先　'+esc(label(x.sheet))+'</p>':'')+
       (c?'<p>'+[c.part,c.model,c.alternative,c.doc===1?'冊子 '+c.page+'頁':'','PDF '+c.pdf+'頁'].filter(Boolean).map(esc).join('　')+'</p>':'')+
       '<p>'+(x.virtual?'未登録・補充で登録されます':'在庫 '+esc(x.qty)+esc(x.unit)+'　'+esc(x.updatedBy||'')+' '+esc(x.updatedAt?when(x.updatedAt):''))+'</p>'+
       '<button class="wide primary" id="specAmount">数量を指定</button><button class="wide" id="specSize">サイズ追加</button>'+
@@ -562,11 +565,16 @@ body.stockReady .titleRow h1{display:flex;align-items:center;gap:8px}
     }
     return rows
   }
+  function jHeading(x){
+    const icon='<svg width="25" height="25" viewBox="0 0 28 28" fill="#dbe5ed" stroke="#566573" stroke-width="1.6" stroke-linejoin="round" aria-hidden="true"><circle cx="14" cy="14" r="10"/><circle cx="14" cy="14" r="6.6" fill="white"/><path d="M2 11h4v6H2zM22 11h4v6h-4zM1 14h6m14 0h6M3 9h2v2H3zm20 0h2v2h-2z"/></svg>'
+    return icon+esc('J-ハウジング　'+x.j.material+'・'+x.j.safety.replace('締め忘れ',''))
+  }
+
   function drawStockRow(x,detail){
     const id=esc(x.id),title=esc(what(x)),n=x.qty,unit=esc(x.unit),spec=esc(tidy(x.spec)||'規格なし')
-    const meta=[x.cat?.part||x.cat?.model,x.cat?.alternative].filter(Boolean).map(esc).join(' ・ ')
+    const meta=[x.cat?.part||x.cat?.model,x.j?.alt||x.cat?.alternative].filter(Boolean).map(esc).join(' ・ ')
     return '<div class="row'+(n?'':' zero')+'"><button class="ed" type="button" data-detail="'+id+'" aria-label="'+title+'の詳細">'+
-      (detail?'<small>'+esc(x.section)+' ／ '+esc(x.name)+'</small>':'')+'<span class="spec">'+spec+'</span>'+(meta?'<small>'+meta+'</small>':'')+'</button>'+
+      (detail?'<small>'+esc(x.section!==x.sheet?label(x.sheet):x.section)+' ／ '+esc(x.name)+'</small>':'')+'<span class="spec">'+spec+'</span>'+(meta?'<small>'+meta+'</small>':'')+'</button>'+
       '<button type="button" class="b m" data-id="'+id+'" data-d="-1" aria-label="'+title+'を1つ減らす"'+(n?'':' disabled')+'>−</button>'+
       '<button type="button" class="qty'+(n?'':' z')+'" data-q="'+id+'" aria-label="'+title+' '+n+unit+'、まとめて増減"><span class="n"'+(n>=1000?' data-wide':'')+'>'+n+'</span><small>'+unit+'</small></button>'+
       '<button type="button" class="b p" data-id="'+id+'" data-d="1" aria-label="'+title+'を1つ増やす"'+(n>=9999?' disabled':'')+'>＋</button></div>'
@@ -587,10 +595,12 @@ body.stockReady .titleRow h1{display:flex;align-items:center;gap:8px}
     let out=searching?'<div class="resultTitle">'+(q?rows.length+'件の検索結果':'全分類から検索　例　エルボ25、KEL25WK')+'</div>':''
     if(rows.length){
       const first=rows[0]
-      out+='<section class="tag">'+(searching?'':'<h2>'+tools.heading(first)+'</h2>')
+      out+='<section class="tag">'+(searching?'':'<h2>'+(first.j?jHeading(first):tools.heading(first))+'</h2>')
+      const labels=new Set(), repeated=new Set()
+      for(const x of rows){const k=entry.specKey(x.spec);if(labels.has(k))repeated.add(k);labels.add(k)}
       for(const [i,x] of rows.slice(0,pageSize).entries()){
         if(i===rows.length-zeros)out+='<div class="zeroLabel">在庫なし　'+zeros+'規格</div>'
-        out+=drawStockRow(x,searching||first.name!==x.name)
+        out+=drawStockRow(x,searching||first.name!==x.name||repeated.has(entry.specKey(x.spec)))
       }
       out+='</section>'
     }
@@ -1314,6 +1324,8 @@ body.stockReady .titleRow h1{display:flex;align-items:center;gap:8px}
     sortFrom=[...new Set(items.map(x=>x.sheet))];sortDraft=sortFrom.slice();sortMoved='';plan=null
     mode='order';resetInner()
     $('tabTarget').innerHTML=sortFrom.map(s=>'<option value="'+esc(s)+'">'+esc(tabTitle(s))+'（'+tabCounts(s)+'件）</option>').join('')
+    const visible=byReference.get($('main').querySelector('[data-detail]')?.dataset.detail)
+    if(!sortFrom.includes(selected)&&visible?.section===selected&&sortFrom.includes(visible.sheet))selected=visible.sheet
     if(sortFrom.includes(selected))$('tabTarget').value=selected
     $('mergeReview').replaceChildren()
     chooseInner(action);$('innerFrom').value=sortFrom.includes(selected)?selected:sortFrom[0];setupInner()

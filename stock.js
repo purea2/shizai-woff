@@ -2221,7 +2221,107 @@ function candidates(rows,info){
      byPart.set(code,byPart.has(code)?null:x)
    }
  }
- const lookup=x=>index.get(key(x.name,x.spec))||null
+
+ // 呼び径は同じ商品の別表記。ID・在庫数・登録先は1行にまとめて扱う。
+ const jSeries='J-ハウジング'
+ const jSizes=[
+   [25,30,'1'],[32,40,'1-1/4'],[40,50,'1-1/2'],[50,60,'2'],[65,75,'2-1/2'],
+   [80,80,'3'],[100,100,'4'],[125,125,'5'],[150,150,'6']
+ ]
+ const jLabel=v=>String(v??'').toUpperCase().trim().replace(/([12])\s*([½¼])/g,(_,a,b)=>a+(b==='½'?'-1/2':'-1/4'))
+   .normalize('NFKC').replace(/([12])\s+(1[\/⁄][24])/g,'$1-$2').replace(/⁄/g,'/')
+   .replace(/[\s()【】・]/g,'').replace(/ジェイ|ジェー/g,'J').replace(/[‐‑‒–—―−]/g,'-')
+   .replace(/J[-ー]?ハウジング/g,'Jハウジング').replace(/トメワスレ|締め忘れ|締忘れ|締め忘|締忘/g,'')
+   .replace(/有り?|付き?|アリ/g,'あり').replace(/無し?|ナシ/g,'なし').replace(/タイプ|仕様/g,'')
+   .replace(/エポキシコート/g,'エポキシ').replace(/ステンレス/g,'SUS').replace(/インチ|["″]/g,'B')
+ function jKeys(v){
+   let q=jLabel(v).replace(/^J(?=\d|SUS|エポキシ|$)/,'Jハウジング')
+   const terms=[]
+   q=q.replace(/Jハウジング|ハウジング|エポキシ|SUS|防止|あり|なし|EPDM|耐塩素ゴム(?:パッキン)?|ユニクロ/g,t=>{terms.push(t);return ''})
+   if(q&&!/^\d+(?:-1\/[24])?(?:A|SU|B)?$/.test(q))return
+   return {terms,size:q}
+ }
+ function jMatch(j,k){
+   if(!k)return false
+   const {terms,size}=k
+   if(size&&!j.sizes.includes(size))return false
+   return terms.every(t=>j.alias.includes(t))
+ }
+ const jByAlias=new Map()
+ for(const material of ['エポキシ','SUS'])for(const safety of ['締め忘れ防止あり','締め忘れ防止なし']){
+   const name=[jSeries,material,safety].join(' ')
+   for(const [a,su,b] of jSizes){
+     const spec=a+'A',alt=su+'Su ・ '+b+'B'
+     const bolt=material==='SUS'?'SUS':'ユニクロ'
+     const j={alt,material,safety,bolt,sizes:[spec,String(a),su+'SU',b+'B',...(b.includes('/')?[b]:[])],alias:jLabel(name+bolt+'EPDM耐塩素ゴムパッキン')}
+     const x={sheet:jSeries,name,spec,tree:[material,safety],unit:'個',qty:0,id:'~ref:'+directory.length,virtual:true,cat:null,j}
+     directory.push(x);connect(x,name)
+     for(const s of j.sizes)jByAlias.set(jLabel(name)+'|'+s,x)
+   }
+ }
+ function jLookup(x){
+   if(!/ハウジング/.test(x.name))return
+   const q=jLabel(x.name)
+   if(!q.includes('Jハウジング'))return
+   return jByAlias.get(q+'|'+jLabel(x.spec))
+ }
+ const lookup=x=>index.get(key(x.name,x.spec))||jLookup(x)||null
+
+ // 以前の表のシート名は書き換えない。ここだけで画面の階層へ変換する。
+ function pathFor(x,sample){
+   const sheet=x.sheet, name=x.name
+   const at=(section,...tree)=>({section,tree})
+   const stockName=entry.norm(name),kind=stockName.replace(/[()]/g,'')
+   const old=entry.norm(sheet).match(/^資材管理表\((.+)\)$/)?.[1]
+   if(!old){
+     if(sheet==='支持金具')return at('支持金物',name)
+     if(sheet==='塩ビ管')return at('配管','塩ビ管',name)
+     const own=sample&&entry.norm(sheet)===stockName
+     return {section:own?sample.sheet:sheet,tree:sample?.tree||[name]}
+   }
+   if(sample)return at(sample.sheet,...sample.tree)
+   const prefix=kind.match(/^(HI-TS|HT|TS|DV|VU)(.+)/)
+   if(prefix){
+     const shape=prefix[2].replace(/(?:45|90)°/g,'')
+     return at('塩ビ継手',prefix[1],shape,...(shape==='エルボ'?[kind.includes('45°')?'45°':'90°']:[]))
+   }
+   if(old==='配管'){
+     const pipe=kind.includes('炭素鋼鋼管白')?'白管':kind.includes('SGP-VS')?'SGP-VS':name
+     return at('配管',pipe,/半切/.test(x.spec)?'半切り':name)
+   }
+   if(old==='VF継手'){
+     if(kind.includes('エルボ'))return at(old,'エルボ',kind.includes('45°')?'45°':'90°')
+     return at(old,kind.replace(/VF$/,'')||name)
+   }
+   const color=kind.endsWith('赤')?'赤':kind.endsWith('白')?'白':'色指定なし'
+   if(old==='トップジョイント'){
+     const model=kind.match(/^トップジョイント(R-?\d+(?:II)?[A-Z]?)/)?.[1]
+     if(model){
+       const m=model.replace(/^R-?/,'R-').replace('II','Ⅱ')
+       const group=/^R-0/.test(m)?'固定式':/^R-(?:5|11)/.test(m)?'可動式':'その他'
+       return at('トップジョイント','鋼管用','ハウジング',group,m,color)
+     }
+     if(/キャップ/.test(kind))return at('トップジョイント','鋼管用','キャップ',name)
+     return at('トップジョイント','その他',name)
+   }
+   if(old==='フィッティング'){
+     if(kind.includes('トップアウトレット'))return at('トップジョイント','鋼管用','アウトレット','型式未指定',color)
+     const shape=kind.replace(/^フィッティング/,'').replace(/[赤白]$/,'')
+     if(shape.includes('エルボ'))return at(old,'エルボ',shape.includes('45°')?'45°':shape.includes('ショート')?'90° ショート':'90°',color)
+     return at(old,shape||name,color)
+   }
+   if(/^(白その他|異形チーズ|異径チーズ|エルボ|チーズ|ブッシング|レジューサー|ソケット)$/.test(old)){
+     const shape=kind.replace(/白$/,'')
+     if(shape.includes('チーズ'))return at('白継手','チーズ',entry.specKey(x.spec).split('×').length===3?'三方径違い':/異[形径]|径違|×/.test(shape+entry.specKey(x.spec))?'径違い':'同径')
+     if(shape.includes('エルボ'))return at('白継手','エルボ',shape.includes('45°')?'45°':'90°')
+     if(shape.includes('ニップル'))return at('白継手','ニップル',shape)
+     if(/^(クロス|ソケット)$/.test(shape))return at('白継手',shape,entry.specKey(x.spec).includes('×')?'径違い':'同径')
+     return at('白継手',shape||name)
+   }
+   return at(old,name)
+ }
+
+
 
  function browse(items){
    const seen=new Set(),pool=[],bases=new Map()
@@ -2233,20 +2333,31 @@ function candidates(rows,info){
        if(!prev)bases.set(sample.name,new Map())
        bases.get(sample.name).set(JSON.stringify([x.sheet,x.name]),x)
      }
-     const virtualSheet=sample&&entry.norm(x.sheet)===entry.norm(x.name)
-     pool.push({...x,section:virtualSheet?sample.sheet:x.sheet,tree:sample?.tree||[x.name],unit:sample?.unit||'個',cat:sample?.cat})
+     const view=pathFor(x,sample)
+     pool.push({...x,...view,j:sample?.j,unit:sample?.unit||'個',cat:sample?.cat})
    }
    for(const x of directory){
      if(seen.has(x.id))continue
      const basesForName=bases.get(x.name)
      const base=basesForName?.size===1?[...basesForName.values()][0]:null
      const sheet=base?.sheet||x.sheet
-     pool.push({...x,sheet,name:base?.name||x.name,section:base&&sheet!==base.name?sheet:x.sheet})
+     pool.push({...x,sheet,name:base?.name||x.name,section:base?pathFor(base,x).section:x.sheet})
    }
    return pool
  }
  function search(x,q){
    if(!q)return true
+   if(x.j)return jMatch(x.j,jKeys(q))
+   if(x.section&&x.section!==x.sheet){
+     const name=keyText(x.section)
+     const word=keyText(q)
+     if(word.startsWith(name)){
+       const rest=word.slice(name.length)
+       if(!rest)return true
+       const short={...x,sheet:x.section,section:x.section}
+       return entry.search(short,rest)||rowSearch(short,rest)
+     }
+   }
    if(x.cat)return catSearch(x,q)||q.split(/\s+/).every(t=>keyText(x.sheet).includes(keyText(t))||catSearch(x,t))
    return entry.search(x,q)||rowSearch(x,q)||q.split(/\s+/).every(t=>rowSearch(x,t)||entry.search(x,t))
  }
@@ -2254,6 +2365,10 @@ function candidates(rows,info){
    const s=normalizePhrase(raw).replace(/(45|90)\s*["“”″゜º]/g,'$1°').replace(/チース/g,'チーズ')
    const codes=[...new Set((s.match(/[A-Z]{2,}[A-Z0-9-]{2,}/g)||[]).map(c=>byPart.get(c)).filter(Boolean))]
    const pool=browse(items)
+   if(jLabel(raw).includes('Jハウジング')){
+     const k=jKeys(raw)
+     return pool.filter(x=>x.j&&jMatch(x.j,k))
+   }
    if(codes.length===1)return pool.filter(x=>x.cat?.part===codes[0].cat.part)
    if(codes.length>1)return []
    const exact=pool.filter(x=>keyText(x.name+x.spec)===keyText(s))
@@ -2281,7 +2396,17 @@ function candidates(rows,info){
    return points
  }
  function voice(q,text,items){
-   if(!['in','out','find','choose'].includes(q.action)||q.unclearSize||!q.name)return
+   if(!['in','out','find','choose'].includes(q.action)||q.unclearSize)return
+   if(jLabel(text).includes('Jハウジング')){
+     const query=String(text).normalize('NFKC').replace(/\d+\s*(?:個|つ|こ|コ|ケ|点)/g,'').replace(/持ち出し|持っていく|補充|入荷|追加|残り|何個|在庫|ですか|[をがはの、。？?]/g,'')
+     const matches=resolve(query,items)
+     q.references=new Set(matches.map(x=>JSON.stringify([x.sheet,x.name])))
+     if(q.action==='find')q.rows=matches.filter(x=>!x.virtual)
+     if(matches.length===1){q.name=matches[0].name;q.size=matches[0].spec}
+     else{q.name='';q.size=''}
+     return
+   }
+   if(!q.name)return
    const phrase=normalizePhrase(text)
    const product=phrase.match(/[A-Z]{2,}[A-Z0-9-]{2,}/g)?.filter(code=>byPart.has(code))||[]
    const typed=/ZD|AW|トップ|塩ビ|HI-TS|TS|VU|DV/.test(phrase)
