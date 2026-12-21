@@ -982,7 +982,7 @@ function heading(x){return itemIcon(x)+esc(x.name)+'<button type="button" class=
   <button id="supportDone" class="wide primary" hidden>閉じる</button>`)
  const support=$('support'),question=$('questionBody')
  const answers=[
-  [/タブ|種類.*(追加|まとめ|移動|順|統合)/,'資材のタブを選び「＋ 項目追加」でその種類に登録できます。「＋ タブ追加」は最初の資材も一緒に登録します。「タブ整理」では矢印か≡で並べ替え、統合は残すタブとまとめるタブを選んで確認します。全員に反映されます。'],
+  [/タブ|種類.*(追加|まとめ|移動|順|統合)/,'「タブ整理」→「タブ名を変更」で改名できます。「資材を整理」で資材を並べ替えたり、選んだ規格だけを別タブに移動したりできます。資材のタブを選び「＋ 項目追加」でその種類に登録できます。「＋ タブ追加」は最初の資材も一緒に登録します。「タブ整理」では矢印か≡で並べ替え、統合は残すタブとまとめるタブを選んで確認します。全員に反映されます。'],
   [/マイク.*(毎回|許可|承認)|毎回.*(マイク|音声)/,'「音声入力」の「毎回マイクの許可が出るとき」を開いてください。許可の期間はブラウザ側で決まります。毎回聞かれる場合、キーボードのマイクを使う設定も選べます。'],
   [/^(?!.*注文).*(現物|資材を撮影|継手.*撮|写真.*(品名|資材)|資材.*写真|ラベル|形から)/,'「資材を撮影」で、無地の背景に1つ置いて真上から撮ります。形の候補か、ラベルを読んで品名を選びます。サイズ・個数・持ち出しか補充かを確認して確定します。'],
 
@@ -1284,4 +1284,77 @@ function stockMergePlan(list,target,sources,label,entry,limit){
   }
   if(!result.length)throw Error('changed')
   return {target,sources:[...sources],rows:result}
+}
+
+// 登録済みの行だけを並べる。新規採番・削除・数量変更は行わない。
+function stockLayoutProof_(items,b){
+  return JSON.stringify(items.filter(x=>x.sheet===b.from||x.sheet===b.to).map(x=>
+    [x.id,x.sheet,x.name,String(x.spec==null?'':x.spec),x.qty,x.updatedAt||'']))
+}
+function stockLayout_(items,b,warehouse){
+  function check(ok,code){if(!ok)throw Error(code||'changed')}
+  const labels=s=>String(s).trim().replace(/^資材管理表\s*/,'').replace(/^[（(](.*)[）)]$/,'$1').normalize('NFKC').toUpperCase().replace(/\s+/g,'')
+  const key=(n,s)=>JSON.stringify([String(n).normalize('NFKC').toUpperCase().replace(/\s+/g,''),String(s==null?'':s).normalize('NFKC').toUpperCase().replace(/\s+/g,'').replace(/^(\d+)$/,'$1A')])
+  const {from,to,kind,ids,renamed}=b
+  const source=items.filter(x=>x.sheet===from),byId=new Map(source.map(x=>[x.id,x]))
+  const tabs=[...new Set(items.map(x=>x.sheet))]
+  check(typeof from==='string'&&from&&source.length&&items.every(x=>x.id)&&new Set(items.map(x=>x.id)).size===items.length)
+  check(['rename','rank','move'].includes(kind)&&Array.isArray(ids)&&ids.length&&new Set(ids).size===ids.length&&ids.every(id=>byId.has(id)))
+  if(warehouse)check(b.proof===stockLayoutProof_(items,b))
+  const selected=new Set(ids),nameMap=new Map()
+  const dest=items.filter(x=>x.sheet===to)
+  if(kind==='rank'){
+    check(to===from&&ids.length===source.length)
+  }else{
+    check(typeof to==='string'&&to!==from&&to.length<=(warehouse?40:100)&&to.trim()===to&&
+      !/^[=+@-]|[\x00-\x1f]/.test(to.normalize('NFKC'))&&labels(to)&&!['全種類','__NEW__'].includes(labels(to)),'need_name')
+    if(kind==='rename')check(source.length===ids.length&&!dest.length)
+    if(!dest.length){
+      check(b.create===true)
+      check(!tabs.some(s=>s!==from&&labels(s)===labels(to)),'duplicate')
+      if(kind==='move')check(labels(from)!==labels(to),'duplicate')
+    }else check(kind==='move'&&!b.create)
+  }
+  check(Array.isArray(renamed)&&(!renamed.length||kind==='move')&&renamed.length<=ids.length)
+  for(const pair of renamed){
+    check(Array.isArray(pair)&&pair.length===2)
+    const [id,value]=pair
+    check(selected.has(id)&&!nameMap.has(id))
+    check(typeof value==='string'&&value.length<=(warehouse?60:100)&&
+      value.startsWith(byId.get(id).name+'（')&&value.endsWith('）')&&!/^[=+@-]|[\x00-\x1f]/.test(value.normalize('NFKC')),'need_name')
+    nameMap.set(id,value)
+  }
+  const changes=[],targets=ids.map(id=>byId.get(id))
+  if(kind==='move'){
+    const used=new Set(dest.map(x=>key(x.name,x.spec)))
+    for(const x of targets){
+      const name=nameMap.get(x.id)||x.name
+      const k=key(name,x.spec)
+      check(!used.has(k),'duplicate')
+      used.add(k)
+    }
+  }
+  const rows=[]
+  for(const tab of tabs){
+    if(tab===from&&kind==='rank'){rows.push(...targets);continue}
+    rows.push(...items.filter(x=>x.sheet===tab&&!(kind==='move'&&selected.has(x.id))))
+    if(kind==='move'&&tab===to)rows.push(...targets)
+  }
+  if(kind==='move'&&!dest.length)rows.push(...targets)
+  check(rows.length===items.length&&new Set(rows.map(x=>x.id)).size===items.length)
+  const result=rows.map((x,i)=>{
+    const next=Object.assign({},x,{order:i+(warehouse?1:0)})
+    if(kind!=='rank'&&selected.has(x.id)){
+      next.sheet=to
+      next.name=nameMap.get(x.id)||x.name
+      changes.push([x.id,x.name,next.name])
+    }
+    return next
+  })
+  const op={rename:'タブ名変更',move:'資材移動',rank:'資材並べ替え'}[kind]
+  const title=x=>x.name+(x.spec?' '+x.spec:'')
+  function summary(list){return list.slice(0,3).map(title).join('、')+(list.length>3?' ほか'+(list.length-3)+'件':'')}
+  const before=kind==='move'?from+'（'+summary(targets)+'）':from
+  const after=kind==='rank'?summary(targets):to+'（'+targets.length+'件）'
+  return {items:result,event:{op,before,after,changes,ids:ids.slice()}}
 }

@@ -7,7 +7,7 @@
 <meta name="theme-color" content="#1d5fa8">
 <link rel="apple-touch-icon" href="./app-192.png?c=1">
 <link rel="manifest" href="./home.webmanifest">
-<script src="./home.js?c=7"></script>
+<script src="./home.js?c=8"></script>
 <style>
 /* VOICE 倉庫の棚の前で、片手で数を直す道具。静かで大きく、押し間違えにくい
    IDEA  倉庫の棚札（品名の札に、規格ごとの数が並ぶ）
@@ -150,6 +150,31 @@ body.pending{padding-bottom:calc(220px + env(safe-area-inset-bottom))}
 .srow.drag{z-index:2;background:#eef4fb;border-color:var(--blue);box-shadow:0 8px 20px #16202c33;cursor:grabbing}
 .srow:focus-visible{outline:2px solid var(--blue);outline-offset:1px}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}.rip{display:none}}
+ #sortPanel .tabModes{display:grid;grid-template-columns:1fr 1fr}
+ #sortPanel #innerBox[hidden],#sortPanel #innerTools[hidden],#sortPanel #pickRows[hidden]{display:none}
+ #innerBox label{font-size:14px;display:block;margin:12px 0 5px;color:#224261;font-weight:bold}
+ #innerBox select,#innerBox input{width:100%;font-size:16px;min-height:44px}
+ #innerTools{display:flex;gap:0;margin:12px 0 4px}
+ #innerTools button{flex:1;background:white;border:1px solid #97b6d8;padding:6px 3px;color:#24568a;font-weight:bold;font-size:14px;min-height:42px;border-radius:10px 0 0 10px}
+ #innerTools button+button{border-radius:0 10px 10px 0;border-left:0}
+ #innerTools button[aria-pressed=true]{background:#deedff;color:#114882;box-shadow:inset 0 -3px #2465ae}
+ #sortPanel .srow .resourceName{font-size:14px;min-width:0;line-height:1.25}
+ .resourceName strong,.resourceName small{display:block;white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
+ .resourceName small{color:#51687b;margin-top:3px;font-weight:500;font-size:12px}
+ #sortPanel .srow .resourceName{flex:1}
+ #pickRows label{display:flex;gap:10px;align-items:center;min-height:48px;border-bottom:1px solid var(--line);margin:0;padding:7px 4px}
+ #pickRows label:first-child{font-size:14px;font-weight:bold;color:var(--blue)}
+ #pickRows label:has(:checked){background:#edf6ff}
+ #pickRows label input{margin:0;width:22px;height:22px;flex:none;accent-color:var(--blue)}
+ #pickRows span{font-size:15px;overflow-wrap:anywhere;flex:1}
+ #pickRows small{color:#53687d;font-size:13px}
+ #sortPanel .acts{box-shadow:0 -6px 8px -8px #47789c}
+ #sortPanel[data-inner=rank] .srow{gap:3px;padding-left:5px}
+ #sortPanel[data-inner=rank] .srow .grip{width:32px}
+ #sortPanel[data-inner=rank] .srow .no{font-size:11px}
+ #sortPanel #sErr{overflow-wrap:anywhere}
+ #sortPanel .mergePath small{font-size:14px;display:block;margin-top:8px}
+ #sortPanel #sortNote:empty{display:none}
 </style>
 </head>
 <body>
@@ -197,11 +222,29 @@ body.pending{padding-bottom:calc(220px + env(safe-area-inset-bottom))}
   <div class="panel" id="sortPanel" role="dialog" aria-labelledby="sortTitle">
     <div class="tabHead"><h3 id="sortTitle">タブ整理</h3><button type="button" id="anotherTab">＋ タブ追加</button></div>
     <div class="tabModes" role="group" aria-label="タブの操作">
-      <button type="button" id="sortMode" aria-pressed="true">並べ替え</button>
+      <button type="button" id="sortMode" aria-pressed="true">タブの順番</button>
       <button type="button" id="mergeMode" aria-pressed="false">タブを統合</button>
+      <button type="button" id="renameMode" aria-pressed="false">タブ名を変更</button>
+      <button type="button" id="insideMode" aria-pressed="false">資材を整理</button>
+    </div>
+    <div id="innerBox" hidden>
+      <label id="innerFromLabel" for="innerFrom">整理するタブ</label>
+      <select id="innerFrom"></select>
+      <div id="innerTools" class="innerTools" role="group" aria-label="資材の操作">
+        <button type="button" id="innerRank" aria-pressed="true">資材の順番</button>
+        <button type="button" id="innerMove" aria-pressed="false">別タブに移動</button>
+      </div>
+      <div id="destBox" hidden>
+        <label for="innerTo">移動先</label><select id="innerTo"></select>
+      </div>
+      <div id="renameBox" hidden>
+        <label for="innerName">新しいタブ名</label>
+        <input id="innerName" type="text" autocomplete="off" placeholder="例：給水用の継手">
+      </div>
     </div>
     <p class="note" id="sortNote">矢印かドラッグで順番を変えます。保存すると全員に反映されます。</p>
     <div id="sortList" role="list"></div>
+    <div id="pickRows" hidden></div>
     <div id="mergeBox" hidden>
       <label for="tabTarget">残すタブ</label><select id="tabTarget"></select>
       <p class="mergeCaption">ここにまとめるタブ（複数選択可）</p>
@@ -219,12 +262,12 @@ body.pending{padding-bottom:calc(220px + env(safe-area-inset-bottom))}
 
 <script charset="utf-8" src="https://static.worksmobile.net/static/wm/woff/edge/3.7.4/sdk.js"></script>
 <script src="config.js"></script>
-<script src="stock.js?c=7"></script>
-<script src="device.js?c=7"></script>
-<script src="materials.js?c=7"></script>
-<script src="snd.js?c=7"></script>
-<script src="receipt.js?c=7"></script>
-<script src="lessons.js?c=7"></script>
+<script src="stock.js?c=8"></script>
+<script src="device.js?c=8"></script>
+<script src="materials.js?c=8"></script>
+<script src="snd.js?c=8"></script>
+<script src="receipt.js?c=8"></script>
+<script src="lessons.js?c=8"></script>
 <script>
 {
   const $ = id => document.getElementById(id);
@@ -249,7 +292,7 @@ body.pending{padding-bottom:calc(220px + env(safe-area-inset-bottom))}
 
   const ERR = { duplicate_id:'同じ番号の資材が複数あります。管理者にお知らせください。',capacity:'倉庫で使える品目番号が足りません。管理者にお知らせください。', changed:'ほかの人が更新しました。最新の数を確認してください。',busy:'処理が終わってから操作してください。',unavailable:'接続を確認できません。もう一度読み込んでください。',uncertain:'数を再入力する前に最近の記録を確認してください。', not_signed_in: 'ラインワークスから開いてください', not_member: 'ラインワークスのログインが切れました。開き直してください', other_company: 'この会社の人だけが使えます', below_zero: '0より少なくはできません', no_item: 'その品目が見つかりません（だれかが消したかもしれません）', bad_delta: '数の指定が正しくありません',
     duplicate: '同じ種類・品名・規格のものが、もうあります', need_name: '種類と品名を入れてください', too_long: '文字が長すぎます', bad_qty: '数は0〜9999で入れてください' };
-  const label = s => tidy(s).replace(/^資材管理表\s*/, '').replace(/^[（(]|[）)]$/g, '') || tidy(s);
+  const label = s => tidy(s).replace(/^資材管理表\s*/, '').replace(/^[（(](.*)[）)]$/, '$1') || tidy(s);
   const errText = e => e.detail||ERR[e.message]||'通信結果を確認できません。最近の記録を確認してください。';
 
   const cue = name => window.StockSnd?.play?.(name);
@@ -356,15 +399,26 @@ body.pending{padding-bottom:calc(220px + env(safe-area-inset-bottom))}
       if($('seeAll'))$('seeAll').onclick=toggleAll;
       return;
     }
-    const groups=new Map();
+    // 同名品でも離して並べた規格は、その順で表示する。未登録の候補は登録済みの後に置く。
+    const groups=new Map(),byTab=new Map()
     for(const x of shown){
-      const key=JSON.stringify([x.sheet,x.name]);
-      if(!groups.has(key))groups.set(key,[]);
-      groups.get(key).push(x);
+      if(!byTab.has(x.sheet))byTab.set(x.sheet,[])
+      byTab.get(x.sheet).push(x)
+    }
+    for(const rows of byTab.values()){
+      const last=new Map()
+      let section
+      for(const x of rows){
+        if(x.virtual&&last.has(x.name)){last.get(x.name).push(x);continue}
+        if(!section||section[0].name!==x.name){
+          section=[];groups.set(groups.size,section);last.set(x.name,section)
+        }
+        section.push(x)
+      }
     }
     const anim=animateNext;animateNext=false;
     const tags=[...groups.values()].map((list,i)=>{
-      if(!onlyHave&&list.some(x=>x.virtual))list.sort((a,b)=>entry.specKey(a.spec).localeCompare(entry.specKey(b.spec),'ja',{numeric:true}));
+      if(!onlyHave&&list.every(x=>x.virtual))list.sort((a,b)=>entry.specKey(a.spec).localeCompare(entry.specKey(b.spec),'ja',{numeric:true}));
       return '<section class="tag'+(anim&&i<6?' enter" style="animation-delay:'+i*30+'ms':'')+'"><h2>'+tools.heading(list[0])+'</h2>'+list.map(drawStockRow).join('')+'</section>';
     });
     $('main').innerHTML=(!onlyHave&&shown.some(x=>x.virtual)?'<div id="stockIntro">「定番」は未登録です。＋か数字を押し、確定すると登録されます。</div>':'')+tags.join('');
@@ -393,6 +447,7 @@ body.pending{padding-bottom:calc(220px + env(safe-area-inset-bottom))}
         if (r.op === '追加') return '<b>追加</b>　' + what + '（数 ' + esc(r.after) + '）';
         if (r.op === '変更') return '<b>名前を直した</b>　' + esc(tidy(r.before)) + ' → ' + esc(tidy(r.after));
         if (r.op === '削除') return '<b>削除</b>　' + what + '（' + esc(tidy(r.before)) + '）';
+        if (['タブ名変更','資材移動','資材並べ替え'].includes(r.op))return '<b>'+esc(r.op)+'</b>　'+esc(r.before)+' → '+esc(r.after);
         if (r.op === '並べ替え') return '<b>種類の並びを変えた</b><br>' + esc(r.after);
         return what + '　' + esc(r.op);
       };
@@ -753,8 +808,194 @@ body.pending{padding-bottom:calc(220px + env(safe-area-inset-bottom))}
   });
   // ---- 種類の並べ替え（だれでも。記録に残る） ----
   let sortDraft = null, sortFrom = null, sortMoved = '';
+  const warehouse=true
+  const sourceRows=()=>items.filter(x=>x.sheet===$('innerFrom').value)
+  let rankFrom=[],resourceMap=new Map(),innerPlan=null,innerReview=false
+  const isInner=()=>['rank','rename','move'].includes(mode)
+  const rowTitle=x=>tidy(x.name)+' '+tidy(x.spec)
+  const tabNorm=s=>label(s).normalize('NFKC').replace(/\s+/g,'').toUpperCase()
+  function drawResourceRow(id,i){
+    const x=resourceMap.get(id),title=esc(rowTitle(x))
+    return '<div class="srow'+(id===sortMoved?' moved':'')+'" tabindex="0" role="listitem" aria-label="'+(i+1)+'番目 '+title+'">'+
+      '<span class="no">'+(i+1)+'</span><span class="grip" aria-hidden="true">≡</span>'+
+      '<span class="resourceName" title="'+title+'"><strong>'+esc(x.name)+'</strong><small>'+esc(x.spec||'規格なし')+'　'+esc(x.qty)+'個</small></span>'+
+      [-1,1].map(d=>'<button type="button" data-move="'+d+'" aria-label="'+title+(d<0?'を上へ':'を下へ')+'"'+
+        (i+d<0||i+d>=sortDraft.length?' disabled':'')+'>'+(d<0?'↑':'↓')+'</button>').join('')+'</div>'
+  }
+  function readyToSwitch(){
+    if(!sortDraft||drag||sortSaving)return false
+    if(orderChanged()){
+      $('sErr').textContent='先に「この順にする」で並びを保存するか、やめるを押してください。'
+      cue('error');return false
+    }
+    return true
+  }
+  function resetInner(){
+    innerPlan=null;innerReview=false;rankFrom=[];resourceMap.clear()
+    $('innerBox').hidden=$('pickRows').hidden=true
+    $('sortPanel').removeAttribute('data-inner')
+    $('renameMode').setAttribute('aria-pressed','false')
+    $('insideMode').setAttribute('aria-pressed','false')
+    $('renameMode').disabled=$('insideMode').disabled=!sortFrom.length
+  }
+  function goMain(next){
+    if(!readyToSwitch()||next===mode)return
+    sortDraft=sortFrom.slice();sortMoved='';plan=null
+    resetInner();displayMode(next)
+    if(next==='merge')renderSources()
+    else renderSort()
+    cue('select')
+  }
+  function chooseInner(next){
+    if(!readyToSwitch()||!sortFrom.length)return
+    const keep=isInner()?$('innerFrom').value:sheetFilter
+    $('innerFrom').innerHTML=sortFrom.map(s=>'<option value="'+esc(s)+'">'+esc(tabTitle(s))+'（'+tabCounts(s)+'件）</option>').join('')
+    if(sortFrom.includes(keep))$('innerFrom').value=keep
+    mode=next;plan=null
+    setupInner()
+    cue('select')
+  }
+  function setupInner(){
+    const from=$('innerFrom').value,source=sourceRows()
+    resourceMap=new Map(source.map(x=>[x.id,x]))
+    rankFrom=source.map(x=>x.id)
+    sortDraft=(mode==='rank'?rankFrom:sortFrom).slice();sortMoved=''
+    innerPlan=null;innerReview=false
+    $('innerFrom').disabled=false
+    $('innerName').maxLength=warehouse?40:100
+    $('innerName').value=mode==='rename'?label(from):''
+    $('innerTo').innerHTML=sortFrom.filter(t=>t!==from).map(t=>'<option value="'+esc(t)+'">'+esc(tabTitle(t))+'</option>').join('')+
+      '<option value="">＋ 新しいタブへ</option>'
+    $('pickRows').innerHTML=mode!=='move'?'':'<label><input type="checkbox" id="pickAll">すべて選択（'+source.length+'件）</label>'+
+      source.map(x=>'<label><input type="checkbox" data-pick value="'+esc(x.id)+'"><span>'+esc(rowTitle(x))+'</span><small>'+esc(x.qty)+'個</small></label>').join('')
+    paintInner()
+    if(mode==='rank')renderSort()
+    if(mode==='rename'){$('innerName').focus({preventScroll:true});$('innerName').select()}
+  }
+  function paintInner(){
+    const rank=mode==='rank',rename=mode==='rename',move=mode==='move'
+    $('sortPanel').dataset.inner=mode
+    $('sortPanel').scrollTop=0
+    $('mergeBox').hidden=true;$('mergeReview').hidden=!innerReview
+    $('innerBox').hidden=innerReview
+    $('innerTools').hidden=rename
+    $('innerFromLabel').textContent=rename?'名前を変えるタブ':move?'移動元':'整理するタブ'
+    $('destBox').hidden=!move
+    $('pickRows').hidden=innerReview||!move
+    $('sortList').hidden=!rank
+    for(const id of ['sortMode','mergeMode','renameMode','insideMode','innerMove','innerRank']){
+      const active=(id==='renameMode'&&rename)||(id==='insideMode'&&!rename)||(id==='innerMove'&&move)||(id==='innerRank'&&rank)
+      $(id).setAttribute('aria-pressed',String(active))
+    }
+    $('sortNote').textContent=innerReview?'保存すると全員に反映されます。数量と履歴は変わりません。':
+      rank?(rankFrom.length>1?'≡をドラッグするか、矢印で並べ替えます。保存すると全員に反映されます。':'登録済みの資材が2件以上あると並べ替えできます。'):
+      rename?'タブ内の資材はそのまま残ります。':'移動する資材を選んでください。0個の資材も移動できます。'
+    $('sCancel').textContent=innerReview?'戻る':'やめる'
+    updateInner()
+  }
+  function updateInner(){
+    const rank=mode==='rank',rename=mode==='rename',move=mode==='move'
+    const from=$('innerFrom').value,create=rename||move&&!$('innerTo').value
+    const to=rank?from:create?tidy($('innerName').value):$('innerTo').value
+    $('renameBox').hidden=!create
+    $('innerFrom').disabled=rank&&orderChanged()
+    $('anotherTab').disabled=innerReview||orderChanged()||sortSaving
+    $('mergeMode').disabled=sortFrom.length<2||sortSaving
+    $('sErr').textContent=''
+    if(!innerReview){
+      innerPlan=null
+      const ids=move?[...$('pickRows').querySelectorAll('[data-pick]:checked')].map(el=>el.value):rank?sortDraft.slice():rankFrom.slice()
+      if(move){
+        $('pickAll').indeterminate=ids.length>0&&ids.length<rankFrom.length
+        $('pickAll').checked=ids.length===rankFrom.length
+      }
+      $('tabSummary').textContent=rank?(orderChanged()?'順番はまだ保存されていません。':''):
+        move?(ids.length?'選択中　'+ids.length+'件'+(ids.length===rankFrom.length?'（移動元のタブはなくなります）':''):''):
+        rankFrom.length+'件の資材が入っています。'
+      try{
+        if(create&&to){
+          if(!tabNorm(to)||['全種類','__NEW__'].includes(tabNorm(to))||/^[=+@-]|[\x00-\x1f]/.test(to.normalize('NFKC')))throw Error('別のタブ名を入力してください。')
+          if(sortFrom.some(t=>(!rename||from!==t)&&tabNorm(t)===tabNorm(to)))throw Error('同じタブ名があります。別の名前を入力してください。')
+          if(to.length>(warehouse?40:100))throw Error('タブ名が長すぎます。')
+        }
+        if(ids.length&&to&&(!rank||orderChanged())&&(!rename||to!==label(from))){
+          const renamed=[],picked=ids.map(id=>resourceMap.get(id))
+          if(move&&!create){
+            const mp=stockMergePlan([...items.filter(x=>x.sheet===to),...picked],to,[from],label,entry,warehouse?60:100)
+            for(const x of mp.rows)if(x.name!==x.old)renamed.push([x.id,x.name])
+          }
+          const body={action:'arrangeItems',kind:mode,from,to,ids,create,renamed}
+          if(warehouse)body.proof=stockLayoutProof_(items,body)
+          const check=stockLayout_(items,body,warehouse)
+          innerPlan={body,expected:check.items,picked}
+        }
+      }catch(e){
+        $('sErr').textContent=e.message==='tab_long'?'同名の品名が長すぎます。先に短くしてください。':
+          /[ぁ-龯]/.test(e.message)?e.message:errText(e)
+      }
+    }
+    $('sOk').disabled=sortSaving||!innerPlan
+    $('sOk').textContent=rank?'この順にする':rename?(innerReview?'名前を変更する':'変更内容を確認'):(innerReview?'移動を確定':'移動内容を確認')
+  }
+  function previewInner(){
+    const {body:b,picked}=innerPlan,names=new Map(b.renamed)
+    const rename=b.kind==='rename'
+    $('mergeReview').innerHTML='<div class="mergePath">'+esc(tabTitle(b.from))+'<br>↓<br><strong>'+esc(b.create?b.to:tabTitle(b.to))+'</strong>'+
+      (b.create&&!rename?'<small>新しいタブを作成</small>':'')+'</div>'+
+      (names.size?'<p class="mergeCaption">同じ品名・規格は元のタブ名を付けて区別します。</p>':'')+
+      (rename?'':picked.map(x=>'<div class="changeName">'+esc(names.get(x.id)||x.name)+'　'+esc(x.spec)+'　'+esc(x.qty)+'個</div>').join(''))+
+      (!rename&&b.ids.length===rankFrom.length?'<p class="note">全件移動するため、元のタブはなくなります。</p>':'')
+    $('tabSummary').textContent=rename?picked.length+'件のタブ名を変更します。':picked.length+'件を移動します。'
+    innerReview=true;paintInner();unlockAt=performance.now()+450;cue('confirm')
+  }
+  $('renameMode').onclick=()=>{if(mode!=='rename')chooseInner('rename')}
+  $('insideMode').onclick=()=>{if(mode!=='rank'&&mode!=='move')chooseInner('rank')}
+  $('innerRank').onclick=()=>{if(mode!=='rank')chooseInner('rank')}
+  $('innerMove').onclick=()=>{if(mode!=='move')chooseInner('move')}
+  $('innerFrom').onchange=()=>{if(!sortSaving&&!orderChanged()){setupInner();cue('select')}}
+  $('innerTo').onchange=()=>{updateInner();cue('select')}
+  $('innerName').oninput=updateInner
+  $('innerName').onkeydown=e=>{if(e.key==='Enter'&&!e.isComposing){e.preventDefault();if(!innerReview)$('sOk').click()}}
+  $('pickRows').onchange=e=>{
+    if(e.target.id==='pickAll')for(const el of $('pickRows').querySelectorAll('[data-pick]'))el.checked=e.target.checked
+    updateInner();cue('select')
+  }
+  async function saveInner(){
+    if(!innerPlan||sortSaving||drag)return
+    if(mode!=='rank'&&!innerReview){previewInner();return}
+    if(innerReview&&performance.now()<unlockAt)return
+    const {body,expected}=innerPlan,finish=beginCue()
+    const text=mode==='rank'?'資材の順番を変更しました':mode==='rename'?'「'+body.to+'」に変更しました':body.ids.length+'件を「'+label(body.to)+'」に移動しました'
+    lockSort(true);$('sOk').textContent='保存中…'
+    const compare=list=>{
+      const extract=a=>JSON.stringify(a.filter(x=>x.sheet===body.from||x.sheet===body.to).map(x=>[x.id,x.sheet,x.name,String(x.spec??'')]))
+      return extract(expected)===extract(list)
+    }
+    try{
+      let saved
+      try{
+        const result=await api(body)
+        saved=warehouse?uniqueRows(result.items).sort((a,b)=>a.order-b.order):result.items
+      }catch(e){
+        if(!warehouse||['changed','duplicate','need_name','not_signed_in','other_company','not_member'].includes(e.message))throw e
+        saved=await readTabStock()
+        if(!compare(saved))throw Error('uncertain')
+      }
+      if(!Array.isArray(saved)||!compare(saved))throw Error('uncertain')
+      items=saved;sortItems();sheetFilter=body.to;$('q').value=''
+      if(!items.some(x=>x.sheet===sheetFilter&&x.qty>0))allMode(true)
+      closeSort();render();finish('changed');toast(text)
+    }catch(e){
+      finish('error');closeSort();render()
+      const issue=e.message==='uncertain'?'保存結果を確認できません。タブと最近の記録を確認してください。':errText(e)
+      toast(issue,null,true)
+      await load()
+      if(e.message==='uncertain')showTabReport(issue)
+    }finally{lockSort(false)}
+  }
   function renderSort(focusIdx) {
-    $('sortList').innerHTML = sortDraft.map((s, i) => '<div class="srow' + (s === sortMoved ? ' moved' : '') + '" tabindex="0" role="listitem" aria-label="' + (i + 1) + '番目 ' + esc(label(s)) + '（上下の矢印キーでも動かせます）">' +
+    if(mode==='rank')$('sortList').innerHTML=sortDraft.map(drawResourceRow).join('')
+    else $('sortList').innerHTML = sortDraft.map((s, i) => '<div class="srow' + (s === sortMoved ? ' moved' : '') + '" tabindex="0" role="listitem" aria-label="' + (i + 1) + '番目 ' + esc(label(s)) + '（上下の矢印キーでも動かせます）">' +
       '<span class="no">' + (i + 1) + '</span><span class="grip" aria-hidden="true">≡</span><span class="n" title="'+esc(tabTitle(s))+'">' + esc(tabTitle(s)) + '</span>'+
       '<button type="button" data-move="-1" aria-label="'+esc(tabTitle(s))+'を上へ"'+(!i?' disabled':'')+'>↑</button>'+
       '<button type="button" data-move="1" aria-label="'+esc(tabTitle(s))+'を下へ"'+(i===sortDraft.length-1?' disabled':'')+'>↓</button></div>').join('');
@@ -834,8 +1075,9 @@ body.pending{padding-bottom:calc(220px + env(safe-area-inset-bottom))}
     $('sCancel').textContent=review?'戻る':'やめる'
     updateSort()
   }
-  const orderChanged=()=>JSON.stringify(sortDraft)!==JSON.stringify(sortFrom)
+  const orderChanged=()=>JSON.stringify(sortDraft)!==JSON.stringify(mode==='rank'?rankFrom:sortFrom)
   function updateSort(){
+    if(isInner()){updateInner();return}
     const order=mode==='order'
     $('sOk').textContent=order?'この順にする':mode==='merge'?'統合内容を確認':('統合を確定')
     $('sOk').disabled=sortSaving||sortFrom.length<2||(order?!orderChanged():!plan)
@@ -874,6 +1116,7 @@ body.pending{padding-bottom:calc(220px + env(safe-area-inset-bottom))}
   }
   function openSort(){
     sortFrom=[...new Set(items.map(x=>x.sheet))];sortDraft=sortFrom.slice();sortMoved='';plan=null
+    mode='order';resetInner()
     $('tabTarget').innerHTML=sortFrom.map(s=>'<option value="'+esc(s)+'">'+esc(tabTitle(s))+'（'+tabCounts(s)+'件）</option>').join('')
     if(sortFrom.includes(sheetFilter))$('tabTarget').value=sheetFilter
     $('mergeReview').replaceChildren()
@@ -883,7 +1126,7 @@ body.pending{padding-bottom:calc(220px + env(safe-area-inset-bottom))}
     $('sortPanel').scrollTop=0;$('sortMode').focus({preventScroll:true});cue('open')
   }
   function closeSort(){
-    drag=null;plan=null;sortDraft=null
+    drag=null;plan=null;sortDraft=null;innerPlan=null;innerReview=false;resourceMap.clear()
     $('sortSheet').classList.remove('on');$('sortSheet').setAttribute('aria-hidden','true')
   }
   $('sortList').addEventListener('lostpointercapture',e=>dragEnd(e,false))
@@ -906,15 +1149,11 @@ body.pending{padding-bottom:calc(220px + env(safe-area-inset-bottom))}
   },true)
   $('sortBtn').onclick=()=>{if(!sortDraft&&view==='list'&&!$('quick').hidden)tools.guard(openSort)}
   $('anotherTab').onclick=()=>{if(!sortSaving&&!drag&&!orderChanged()){closeSort();tools.tabDraft('')}}
-  $('sortMode').onclick=()=>{if(!sortSaving&&mode!=='order'){plan=null;displayMode('order');cue('select')}}
-  $('mergeMode').onclick=()=>{
-    if(sortSaving||drag||mode!=='order')return
-    if(orderChanged()){$('sErr').textContent='先に「この順にする」で並びを保存するか、やめるを押してください。';cue('error');return}
-    displayMode('merge');renderSources();cue('select')
-  }
+  $('sortMode').onclick=()=>goMain('order')
+  $('mergeMode').onclick=()=>{if(mode!=='review')goMain('merge')}
   $('tabTarget').onchange=()=>{renderSources();cue('select')}
   $('tabSources').onchange=()=>{updatePlan();cue('select')}
-  $('sCancel').onclick=()=>{if(!sortSaving){if(mode==='review')displayMode('merge');else closeSort();cue('back')}}
+  $('sCancel').onclick=()=>{if(!sortSaving){if(innerReview){innerReview=false;paintInner()}else if(mode==='review')displayMode('merge');else closeSort();cue('back')}}
   $('sortSheet').onclick=e=>{if(!sortSaving&&e.target===$('sortSheet')){closeSort();cue('back')}}
   $('sortList').onclick=e=>{
     const b=e.target.closest('[data-move]')
@@ -981,6 +1220,7 @@ body.pending{padding-bottom:calc(220px + env(safe-area-inset-bottom))}
   }
   $('sOk').onclick=async()=>{
     if(sortSaving||drag||!sortDraft||$('sOk').disabled)return
+    if(isInner())return saveInner()
     if(mode==='merge'){if(plan)previewMerge();return}
     if(mode==='review'&&(!plan||performance.now()<unlockAt))return
     const finishSound=beginCue()
