@@ -3,11 +3,11 @@ window.mountStockLessons=function mountStockLessons(ctx){
   const root=document.createElement('div');
   const base='https://gora-stock-693afd.delibage2.chatgpt.site/lessons/v1/';
   const topics=[
-    ['数を押して持ち出す','エルボを5個持っていくとき','0:29'],
-    ['声で持ち出す','品名を探すのが大変なとき','0:32'],
-    ['グループLINEで記録','個数を聞かれたら自分で返信','0:30'],
-    ['注文書の写真で入荷','一度にたくさん届いたとき','0:29'],
-    ['間違えた記録を戻す','同じ分を2回入れたとき','0:28']
+    ["エルボを探して数を変える","90°と45°の選び方、1個ずつ・まとめて増減","0:36"],
+    ["声で入力して聞き違いを直す","2個と聞き取られたら、＋で3個に修正","0:33"],
+    ["グループLINEにひと言で記録","個数を忘れたら、本人が2分以内に回答","0:31"],
+    ["注文書から届いた分だけ入荷","まだ届いていない品はチェックしない","0:34"],
+    ["二重に入れた1件を戻す","「最近の記録」から戻して残数を確認","0:29"]
   ];
   const play='<svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20" fill="none"><circle cx="12" cy="12" r="10" stroke="currentColor" stroke-width="1.9"/><path d="M9 6.9 17 12l-8 5.1Z" fill="currentColor"/></svg>';
   const launch=document.createElement('button');
@@ -67,7 +67,7 @@ window.mountStockLessons=function mountStockLessons(ctx){
     topics.forEach(([title,desc,duration],i)=>{
       const b=document.createElement('button');b.type='button';b.className='ls-episode';
       if(i===2)return;
-      b.innerHTML='<img alt="" width="76" height="72" loading="lazy" src="'+base+(i+1)+'.jpg"><span class="ls-details"><span class="ls-number">第'+(i+1)+'話 <span>'+duration+'</span></span><b>'+title+'</b><small>'+desc+'</small></span>'+play;
+      b.innerHTML='<img alt="" width="76" height="72" loading="lazy" src="'+base+(i+1)+'.jpg?v=1222"><span class="ls-details"><span class="ls-number">第'+(i+1)+'話 <span>'+duration+'</span></span><b>'+title+'</b><small>'+desc+'</small></span>'+play;
       b.onclick=()=>{returnY=dialog.scrollTop;watch(i)};list.append(b);rows[i]=b;
     });
   }
