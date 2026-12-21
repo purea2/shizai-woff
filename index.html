@@ -176,10 +176,86 @@ body.pending{padding-bottom:calc(220px + env(safe-area-inset-bottom))}
  #sortPanel .mergePath small{font-size:14px;display:block;margin-top:8px}
  #sortPanel #sortNote:empty{display:none}
 </style>
+<style>
+body.stockReady{--deep:#133757;--blue:#125daa;--line:#dce6f0;--bg:#f2f6fa;background:var(--bg);padding-bottom:calc(85px + env(safe-area-inset-bottom))}
+body.stockReady>header{position:static;background:white;color:var(--deep);padding:calc(5px + env(safe-area-inset-top)) 13px 4px;border-bottom:1px solid var(--line)}
+body.stockReady>header .tools,body.stockReady>header .metaRow,#have,#tabBar[hidden],#stockSearch[hidden],#quick[hidden],#infoMenu button[hidden],#sortMode,#innerTools,#sortList[hidden],#memberOpen[hidden]{display:none!important}
+body.stockReady .titleRow h1{font-weight:800;font-size:17px;overflow-wrap:anywhere}
+body.stockReady .titleRow h1:before{content:"";display:block;flex:none;width:32px;height:32px;background:url('app-192.png') center/contain no-repeat;border-radius:8px}
+body.stockReady header .titleRow #infoOpen,body.stockReady header .titleRow #sndOpen{background:#ecf4fd!important;color:#185b9a!important;width:40px;height:40px;border-radius:50%;border:0}
+body.stockReady header .titleRow #infoOpen svg{width:27px;height:27px}
+body.stockReady #switcher.fixed{display:none}
+body.stockReady #switcher{color:white}
+body.stockReady .tabs{border:none;border-radius:0;margin:0 0 8px;border-bottom:1px solid var(--line);padding-inline:8px}
+body.stockReady .tabs button{display:flex;align-items:center;justify-content:center;gap:4px;min-height:44px;font-size:14px;font-weight:700;white-space:nowrap;padding:5px 2px;border-bottom:3px solid transparent;color:#45617a;border-radius:0}
+body.stockReady .tabs button[aria-selected=true]{background:white;color:#095da8;border-color:#1567bd}
+body.stockReady .tabs #lessons{flex:1.2}
+body.stockReady #lessons[hidden]{display:none}
+body .tabs #lessons svg{width:18px;height:18px}
+body #tabBar{margin:0;padding:0}
+body #tabBar #chips{display:grid;grid-template-columns:minmax(0,1fr);padding:0;gap:4px;overflow:visible}
+#chips .strip{display:flex;align-items:center;gap:4px;margin-inline:10px}
+#chips .rail{position:relative;flex:1;display:flex;overflow-x:auto;gap:6px;scrollbar-width:none}
+#chips .rail::-webkit-scrollbar{display:none}
+#tabBar #chips .chip{position:relative;overflow:hidden;min-height:40px;max-width:95%;font-weight:650;padding:6px 14px;border-radius:11px;line-height:1.4;color:#34546f}
+#tabBar #chips .chip[aria-pressed=true]{color:white;background:#155eaa}
+#tabBar #chips .strip:not(:first-child) .chip{border:1px solid transparent;background:transparent;border-radius:9px;padding:6px 11px;font-size:14px}
+#tabBar #chips .strip:not(:first-child) .chip[aria-pressed=true]{background:#deedfe;color:#094f9c;border-color:#95bde6}
+.expandTypes{flex:none;width:42px;height:42px;border:1px solid #cfdeec;color:#174d78;background:white;border-radius:11px;font-size:23px;padding:0 0 7px}
+body.stockReady main{padding:5px 10px}
+body.stockReady main .tag{margin:3px 0;border:1px solid #d5e3ef;border-radius:16px;box-shadow:0 2px 7px #16385606}
+body.stockReady main .tag h2{display:flex;align-items:center;background:white;color:#15344f;font-size:16px;min-height:48px;gap:6px;overflow-wrap:anywhere}
+body.stockReady main .tag .row{display:grid;grid-template-columns:minmax(0,1fr) 46px 64px 46px;gap:6px;min-height:60px;padding:7px 12px}
+#main .row .ed{display:block;text-align:left;min-height:44px;overflow-wrap:anywhere;line-height:1.35;padding:2px 0}
+#main .ed .spec{font-size:18px;font-weight:750;color:#112f49}
+#main .ed small{display:block;color:#4c6c86;font-size:12px}
+#main .row .qty{display:flex;align-items:baseline;justify-content:center;gap:2px;padding:0;height:45px;background:none;line-height:45px;font-size:23px;font-weight:800;font-variant-numeric:tabular-nums}
+#main .qty small{font-size:11px;color:#51687d;font-weight:600}
+#main .qty .n[data-wide]{font-size:17px}
+#main .b{height:45px;border:0;border-radius:12px;font-size:24px;display:grid;place-items:center;padding:0}
+#main .b.p{background:#e4f0ff;color:#075cae}
+#main .b.m{background:#eff3f7;color:#2a4a65}
+#main .b:disabled{opacity:.36}
+#main .b:active{background:#1363ae;color:white}
+#main .zeroLabel,.resultTitle{font-size:13px;line-height:1.5;color:#4a6580;background:#f1f6fb;padding:8px 13px;font-weight:650}
+#main .zero .ed .spec,#main .zero .qty{color:#54728d}
+#quick:not([hidden]){position:fixed;bottom:0;left:0;right:0;z-index:7;margin:0 auto;display:grid;grid-template-columns:1.22fr 1fr .93fr;gap:7px;padding:9px 11px calc(9px + env(safe-area-inset-bottom));background:white;border-top:1px solid #dae6f2;box-shadow:0 -3px 16px #12314f0b}
+body #quick button{border-radius:12px;min-height:48px;white-space:nowrap;gap:5px;padding:7px 3px;font-size:15px;font-weight:750;touch-action:manipulation}
+body #quick #camera,body #quick #openSearch{grid-column:auto;background:#eef5ff;color:#125592;border:none}
+body #quick #talk{background:#007464}
+body #quick #openSearch[aria-pressed=true]{color:white;background:#155eaa}
+#syncState:not(:empty){position:fixed;z-index:8;bottom:calc(72px + env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);color:white;background:#163a5b;padding:4px 12px;border-radius:20px;font-size:13px;pointer-events:none}
+#stockSearch{margin:8px 12px;display:flex;gap:5px}
+#stockSearch input,#orderPaste{flex:1;border:1px solid #a8c6e3;font-size:16px;border-radius:11px;background:#fff;padding:11px}
+#stockSearch button,#nextRows,#createItem,#referenceBooks a,#inspectSpec button,#infoMenu #new,#infoMenu #sortBtn{font:inherit;font-weight:600;min-height:44px;border-radius:12px;background:#edf5ff;border:none;padding:9px 12px;color:#115698;display:block}
+#referenceBooks a,#referenceBooks button,#infoMenu #new,#infoMenu #sortBtn,#nextRows,#createItem,#inspectSpec .wide{margin:8px 0;width:100%;text-decoration:none;max-width:none}
+#infoMenu #me{margin-top:14px;text-align:center;color:#224b6f}
+#referenceBooks summary,#pasteBox summary{padding:10px 3px;font-weight:650;color:#145892}
+#inspectSpec h3,#inspectSpec p,#referenceBooks{overflow-wrap:anywhere}
+#inspectSpec .primary,#inspectSpec [aria-pressed=true]{background:#125da7;color:white}
+#sortPanel #mergeMode{width:100%;min-height:46px;line-height:1.5;font:inherit;color:#164e88;background:#ebf4ff;border:1px solid #c9ddef;border-radius:12px;margin-top:10px}
+#sortPanel #mergeMode[aria-pressed=true]{display:none}
+#orderPaste{width:100%;min-height:105px;resize:vertical}
+#toast{bottom:calc(76px + env(safe-area-inset-bottom));pointer-events:none}
+@media(max-width:360px){body.stockReady main .tag .row{grid-template-columns:minmax(0,1fr) 44px 58px 44px;gap:3px;padding-inline:8px}body #quick button{font-size:14px;gap:3px}body #quick svg{width:17px;height:17px}body.stockReady .tabs button{font-size:13px}}
+@media(min-width:720px){body.stockReady,#quick:not([hidden]){max-width:720px;margin-inline:auto}}
+body.stockReady .tabs #lessons{color:#125ca1;background:white;border:0;border-bottom:3px solid transparent;border-radius:0;padding-inline:1px;font-size:14px}
+body.stockReady #homeBar,body.stockReady #homeRetry{display:none!important}
+body.stockReady #quick #openSearch[aria-pressed=true] svg{color:white;stroke:white}
+body.stockReady #chips .rail .chip{max-width:89%}
+body.stockReady .titleRow h1{display:flex;align-items:center;gap:8px}
+#infoMenu #memberOpen{width:100%;min-height:44px}
+#stockSearch input{font-size:16px}
+#main .tag .row:has(.ed small) .ed small{font-weight:500}
+#main .tag .row .ed small{line-height:1.45}
+#main .ed .spec{overflow-wrap:anywhere}
+#sortPanel #sortList[hidden],#sortPanel #innerTools,#sortPanel #sortMode{display:none!important}
+
+</style>
 </head>
 <body>
 <header>
-  <div class="titleRow"><h1>小田原営業所倉庫</h1><button id="have" type="button" aria-pressed="false" hidden><span aria-hidden="true" class="mark"></span>全部</button><button type="button" id="infoOpen" aria-label="案内とお問い合わせ" aria-haspopup="dialog" hidden><svg aria-hidden="true" viewBox="0 0 36 36" fill="none"><circle cx="18" cy="18" r="16" stroke="currentColor" stroke-width="2"/><circle cx="18" cy="10.8" r="2" fill="currentColor"/><path d="M15 16h3v10m-3 0h6" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/></svg></button></div>
+  <div class="titleRow"><h1>小田原営業所倉庫</h1><button type="button" id="infoOpen" aria-label="案内とお問い合わせ" aria-haspopup="dialog" hidden><svg aria-hidden="true" viewBox="0 0 36 36" fill="none"><circle cx="18" cy="18" r="16" stroke="currentColor" stroke-width="2"/><circle cx="18" cy="10.8" r="2" fill="currentColor"/><path d="M15 16h3v10m-3 0h6" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/></svg></button></div>
   <div class="metaRow"><div class="me" id="me">読み込み中…</div></div>
   <div class="tools">
     <input id="q" type="search" placeholder="品名・規格で探す" aria-label="探す">
@@ -192,7 +268,7 @@ body.pending{padding-bottom:calc(220px + env(safe-area-inset-bottom))}
 <div class="chips" id="chips"></div>
 <main id="main" aria-busy="true"><div class="sk"><i></i><i style="width:70%"></i><i style="width:55%"></i></div><div class="sk"><i></i><i style="width:62%"></i><i style="width:48%"></i></div><div class="sk"><i></i><i style="width:66%"></i></div></main>
 <div class="toast" id="toast" role="status"><svg class="ic" viewBox="0 0 26 26" aria-hidden="true"><circle cx="13" cy="13" r="11"/><path id="toastMark" d="M8 13.5l3.2 3.2L18.5 9.5"/></svg><span id="toastText"></span><button id="undo" type="button" hidden>取り消し</button><i class="bar"></i></div>
-<div class="confirm" id="confirm" inert aria-hidden="true" role="alertdialog" aria-labelledby="cfTitle"><div class="cft" id="cfTitle">この変更を確定しますか？</div><div class="cfl" id="cfList"></div><div class="acts"><button type="button" id="cfCancel">取り消す</button><button type="button" class="ok" id="cfOk">確定する</button></div></div>
+<div role="status" id="syncState"></div>
 <div class="sheet" id="sheet" aria-hidden="true">
   <form class="panel" id="form" autocomplete="off">
     <h3 id="formTitle">新しい資材を足す</h3>
@@ -220,12 +296,11 @@ body.pending{padding-bottom:calc(220px + env(safe-area-inset-bottom))}
 </div>
 <div class="sheet" id="sortSheet" aria-hidden="true">
   <div class="panel" id="sortPanel" role="dialog" aria-labelledby="sortTitle">
-    <div class="tabHead"><h3 id="sortTitle">タブ整理</h3><button type="button" id="anotherTab">＋ タブ追加</button></div>
+    <div class="tabHead"><h3 id="sortTitle">分類の管理</h3><button type="button" id="anotherTab">＋ タブ追加</button></div>
     <div class="tabModes" role="group" aria-label="タブの操作">
-      <button type="button" id="sortMode" aria-pressed="true">タブの順番</button>
-      <button type="button" id="mergeMode" aria-pressed="false">タブを統合</button>
+      <button hidden type="button" id="sortMode" aria-pressed="true">タブの順番</button>
       <button type="button" id="renameMode" aria-pressed="false">タブ名を変更</button>
-      <button type="button" id="insideMode" aria-pressed="false">資材を整理</button>
+      <button type="button" id="insideMode" aria-pressed="false">資材を移動</button>
     </div>
     <div id="innerBox" hidden>
       <label id="innerFromLabel" for="innerFrom">整理するタブ</label>
@@ -251,6 +326,7 @@ body.pending{padding-bottom:calc(220px + env(safe-area-inset-bottom))}
       <div id="tabSources"></div>
     </div>
     <div id="mergeReview" hidden></div>
+    <button type="button" id="mergeMode" aria-pressed="false">他のタブとの統合</button>
     <p class="note" id="tabSummary" role="status"></p>
     <div class="err" id="sErr" role="alert"></div>
     <div class="acts">
@@ -262,18 +338,18 @@ body.pending{padding-bottom:calc(220px + env(safe-area-inset-bottom))}
 
 <script charset="utf-8" src="https://static.worksmobile.net/static/wm/woff/edge/3.7.4/sdk.js"></script>
 <script src="config.js"></script>
-<script src="stock.js?c=8"></script>
+<script src="stock.js?c=24"></script>
 <script src="device.js?c=8"></script>
-<script src="materials.js?c=8"></script>
+<script src="materials.js?c=24"></script>
 <script src="snd.js?c=8"></script>
-<script src="receipt.js?c=8"></script>
+<script src="receipt.js?c=24"></script>
 <script src="lessons.js?c=8"></script>
 <script>
 {
   const $ = id => document.getElementById(id);
   const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   const tidy = s => String(s ?? '').replace(/[\s　]+/g, ' ').trim();
-  let token = '', items = [], sheetFilter = '', onlyHave = true, view = 'list', lastUndo = null, toastTimer = null, animateNext = true;
+  let token = '', items = [], sheetFilter = '', view = 'list', lastUndo = null, toastTimer = null, animateNext = true;
   const SPIN = '<span class="spin" aria-hidden="true"></span>';
   const busy = new Set();
   let readGeneration=0;
@@ -316,11 +392,9 @@ body.pending{padding-bottom:calc(220px + env(safe-area-inset-bottom))}
         if(['uncertain','changed','no_item'].includes(e.message)){setTimeout(()=>{tools.close();render();toast(errText(e),null,true);refreshLater()},50)}
         throw e;
       }
-      render();toast(what(x)+'　残り '+result.ok[0].x.qty+' 個',()=>undoSent(result.ok));
+      locate(result.ok[0].x);render();toast(what(x)+'　残り '+result.ok[0].x.qty+directory.unit(x));
     },
-    search(x){
-      allMode(true);
-      $('q').value=tidy(x.name)+' '+tidy(x.spec);sheetFilter=x.sheet;render()
+    search(x){locate(x);render()
     },
 
   });
@@ -351,78 +425,199 @@ body.pending{padding-bottom:calc(220px + env(safe-area-inset-bottom))}
 
   // 保存済みの在庫と画面上の定番候補を分離し、登録は確定時だけ行う。
   const entry=window.StockEntry;
-  let displayItems=[];
-  const rowFor=id=>items.find(x=>x.id===id)||entry.catalog(items).find(x=>x.id===id&&x.virtual);
-  function allMode(all){
-    onlyHave=!all;
-    $('have').setAttribute('aria-pressed',String(all));
-    $('have').setAttribute('aria-label',all?'全部（在庫ありだけに戻す）':'全部（0個と定番品も表示）');
-    $('have').title=all?'在庫があるものだけに戻す':'0個と定番の資材も表示する';
+  const directory=entry.directory
+  let trail=[],directoryRows=[],byReference=new Map(),pageSize=70,searching=false,usageStamp='',events=[],hasInput=false
+  const rowFor=id=>items.find(x=>x.id===id)||byReference.get(id)||entry.catalog(items).find(x=>x.id===id&&x.virtual)
+  const sorter=new Intl.Collator('ja',{numeric:true})
+  const menu=$('infoMenu'),nav=$('chips'),searchBox=document.createElement('div')
+  searchBox.id='stockSearch'
+  searchBox.hidden=true
+  $('tabBar').before(searchBox)
+  $('q').placeholder='品名・品番・規格で検索'
+  searchBox.append($('q'))
+  searchBox.insertAdjacentHTML('beforeend','<button id="closeSearch" type="button">閉じる</button>')
+  if($('lessons'))document.querySelector('.tabs').append($('lessons'))
+  menu.querySelector('.top h3').textContent='案内と管理'
+  $('infoOpen').setAttribute('aria-label','案内と管理')
+  $('sortBtn').textContent='分類の管理'
+  $('sortBtn').className='wide'
+  $('new').textContent='＋ 新しい資材・分類を登録'
+  $('new').className='wide'
+  menu.append($('sortBtn'),$('new'))
+  menu.insertAdjacentHTML('beforeend','<details id="referenceBooks"><summary>メーカー資料・規格一覧</summary><a href="https://www.npr-riken.co.jp/piping/support/catalog/pdf/4-catalog03.pdf#page=3" target="_blank" rel="noopener noreferrer">ZD継手 ↗</a><a href="https://www.eslontimes.com/document/detail/3/46/" target="_blank" rel="noopener noreferrer">エスロハイパーAWシリーズ ↗</a><a href="https://www.npr-riken.co.jp/piping/support/catalog/pdf/9_1-catalog09.pdf#page=10" target="_blank" rel="noopener noreferrer">トップジョイント ↗</a><button id="refCsv" type="button" class="wide">規格一覧を保存（CSV）</button></details>')
+  $('refCsv').onclick=()=>{
+    const escapeCell=v=>'"'+String(v??'').replace(/^[=+@-]/,"'$&").replaceAll('"','""')+'"'
+    const records=directory.browse([]).map(x=>[x.sheet,x.name,x.spec,x.unit,x.cat?.part,x.cat?.model,x.cat?.alternative,x.cat?.pdf])
+    records.unshift(['分類','品名','規格','単位','品番','型式','別呼称','PDFページ'])
+    const a=document.createElement('a')
+    a.href=URL.createObjectURL(new Blob(['\ufeff',records.map(r=>r.map(escapeCell).join(',')).join('\r\n')],{type:'text/csv;charset=utf-8'}))
+    a.download='資材規格一覧.csv';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),30000)
   }
-  function toggleAll(event){
-    if(view!=='list'||!ready||confirming)return;
-    if(pending.size){showConfirm();return}
-    allMode(onlyHave);cue(onlyHave?'off':'on');
-    if(!onlyHave){if(event?.currentTarget?.id!=='seeAll')$('q').value='';sheetFilter=''}
-    animateNext=true;render();window.scrollTo(0,0);
+  if($('memberOpen')){
+    menu.append($('memberOpen'))
+    $('memberOpen').addEventListener('click',()=>menu.close(),true)
   }
-  function chips() {
-    displayItems=onlyHave?items:entry.catalog(items);
-    const sheets=[...new Set(displayItems.filter(x=>!onlyHave||x.qty>0||pending.has(x.id)||busy.has(x.id)).map(x=>x.sheet))];
-    if(sheetFilter&&!sheets.includes(sheetFilter))sheetFilter='';
-    tools.drawTabs(sheets)
+  menu.append($('me'))
+  $('new').onclick=()=>{menu.close();tools.guard(()=>openForm(null))}
+  const dialog=document.createElement('dialog')
+  dialog.id='inspectSpec';dialog.className='stockDialog'
+  document.body.append(dialog)
+  const isOpen=tools.opened,closeTools=tools.close
+  tools.opened=()=>dialog.open||isOpen()
+  tools.close=()=>{if(dialog.open)dialog.close();closeTools()}
+  const origAccess=tools.access
+  tools.access=(ok,list)=>{
+    origAccess(ok,list)
+    if(!ok||!list){searchBox.hidden=true;nav.replaceChildren();$('tabBar').hidden=true}
+    $('new').hidden=$('sortBtn').hidden=!ok
+    document.body.classList.toggle('stockReady',!!ok)
   }
-  function drawStockRow(x) {
-    const id=esc(x.id),name=esc(tidy(x.name)+' '+tidy(x.spec)),n=shownQty(x),spec=esc(tidy(x.spec)||'（規格なし）');
-    const left=x.virtual?'<span class="sampleSpec">'+spec+'</span>':
-      '<button class="ed" type="button" data-edit="'+id+'" aria-label="'+name+'を編集"><span class="spec">'+spec+'</span><span class="pen">✎</span>'+
-        (x.updatedBy&&x.updatedBy!=='エクセルから移行'?'<span class="who">'+esc(x.updatedBy)+'・'+esc(when(x.updatedAt))+'</span>':'')+'</button>';
-    const right=x.virtual?'<span class="sampleTag">定番</span>':'<button type="button" class="bin" data-bin="'+id+'" aria-label="'+name+'を削除">削除</button>';
-    const p=pending.get(x.id)||0;
-    return '<div class="row">'+left+
-      '<button class="b m" type="button" data-id="'+id+'" data-d="-1" aria-label="'+name+'を1つ減らす"'+(n<=0||busy.has(x.id)?' disabled':'')+'>−</button>'+
-      '<button type="button" aria-label="'+name+' '+esc(n)+'個、まとめて増減" class="qty'+(n<=0?' z':'')+(p?' pend':'')+'" data-q="'+id+'"><span class="n"'+(n>=1000?' data-wide':'')+'>'+esc(n)+'</span>'+
-      (p?'<span class="pd '+(p>0?'p':'m')+'">'+esc(signed(p))+'</span>':'')+'</button>'+
-      '<button class="b p" type="button" data-id="'+id+'" data-d="1" aria-label="'+name+'を1つ増やす"'+(busy.has(x.id)||n>=9999?' disabled':'')+'>＋</button>'+right+'</div>';
-  }
-  function renderList() {
-    if(view!=='list'||!ready)return;
-    tools.access(true,true);
-    allMode(!onlyHave);
-    const q=tidy($('q').value);
-    displayItems=onlyHave?items:entry.catalog(items);
-    const shown=displayItems.filter(x=>(!sheetFilter||x.sheet===sheetFilter)&&(!onlyHave||x.qty>0||busy.has(x.id)||pending.has(x.id))&&entry.search(x,q));
-    $('main').removeAttribute('aria-busy');
-    if(!shown.length){
-      const noMatch=q||sheetFilter?'該当する資材がありません':'在庫のある資材がありません';
-      $('main').innerHTML='<div class="empty">'+noMatch+(onlyHave?'<button type="button" id="seeAll">全部を見る（0個・定番品も）</button>':'')+'</div>';
-      if($('seeAll'))$('seeAll').onclick=toggleAll;
-      return;
-    }
-    // 同名品でも離して並べた規格は、その順で表示する。未登録の候補は登録済みの後に置く。
-    const groups=new Map(),byTab=new Map()
-    for(const x of shown){
-      if(!byTab.has(x.sheet))byTab.set(x.sheet,[])
-      byTab.get(x.sheet).push(x)
-    }
-    for(const rows of byTab.values()){
-      const last=new Map()
-      let section
-      for(const x of rows){
-        if(x.virtual&&last.has(x.name)){last.get(x.name).push(x);continue}
-        if(!section||section[0].name!==x.name){
-          section=[];groups.set(groups.size,section);last.set(x.name,section)
-        }
-        section.push(x)
+  function inspect(x){
+    const c=x.cat
+    dialog.innerHTML='<div class="top"><h3>'+esc(what(x))+'</h3><button id="specDone" type="button" aria-label="閉じる">×</button></div>'+
+      '<p>'+[x.section,...x.tree].map(esc).join(' › ')+'</p>'+
+      (c?'<p>'+[c.part,c.model,c.alternative,c.doc===1?'冊子 '+c.page+'頁':'','PDF '+c.pdf+'頁'].filter(Boolean).map(esc).join('　')+'</p>':'')+
+      '<p>'+(x.virtual?'未登録・補充で登録されます':'在庫 '+esc(x.qty)+esc(x.unit)+'　'+esc(x.updatedBy||'')+' '+esc(x.updatedAt?when(x.updatedAt):''))+'</p>'+
+      '<button class="wide primary" id="specAmount">数量を指定</button><button class="wide" id="specSize">サイズ追加</button>'+
+      (x.virtual?'':'<button id="specMove" class="wide">別の分類に移す</button><button class="wide" id="specEdit">品名・規格の編集と削除</button>')
+    $('specDone').onclick=()=>dialog.close()
+    $('specAmount').onclick=()=>{dialog.close();tools.adjustRow(x)}
+    $('specSize').onclick=()=>{dialog.close();tools.draftRow(x)}
+    if(!x.virtual){
+      $('specEdit').onclick=()=>{dialog.close();openForm(items.find(y=>y.id===x.id))}
+      $('specMove').onclick=()=>{
+        dialog.close();openSort(x.sheet,'move')
+        const pick=[...$('pickRows').querySelectorAll('[data-pick]')].find(a=>a.value===x.id)
+        if(pick){pick.checked=true;pick.dispatchEvent(new Event('change',{bubbles:true}))}
       }
     }
-    const anim=animateNext;animateNext=false;
-    const tags=[...groups.values()].map((list,i)=>{
-      if(!onlyHave&&list.every(x=>x.virtual))list.sort((a,b)=>entry.specKey(a.spec).localeCompare(entry.specKey(b.spec),'ja',{numeric:true}));
-      return '<section class="tag'+(anim&&i<6?' enter" style="animation-delay:'+i*30+'ms':'')+'"><h2>'+tools.heading(list[0])+'</h2>'+list.map(drawStockRow).join('')+'</section>';
-    });
-    $('main').innerHTML=(!onlyHave&&shown.some(x=>x.virtual)?'<div id="stockIntro">「定番」は未登録です。＋か数字を押し、確定すると登録されます。</div>':'')+tags.join('');
+    dialog.showModal();cue('open')
   }
+  function goBranch(depth,name){
+    if(!ready||pending.size||confirming||sortDraft)return
+    hasInput=true;trail=trail.slice(0,depth).concat(name)
+    sheetFilter=trail[0];pageSize=70;searching=false;$('q').value=''
+    renderList();window.scrollTo(0,0);cue('select')
+  }
+  function selectAll(depth,keys){
+    dialog.innerHTML='<div class="top"><h3>'+esc(depth?trail[depth-1]:'分類を選ぶ')+'</h3><button id="specDone" aria-label="閉じる">×</button></div>'+
+      keys.map((k,i)=>'<button type="button" class="wide" data-index="'+i+'" aria-pressed="'+(trail[depth]===k)+'">'+esc(label(k))+'</button>').join('')
+    $('specDone').onclick=()=>dialog.close()
+    for(const b of dialog.querySelectorAll('[data-index]'))b.onclick=()=>{dialog.close();goBranch(depth,keys[+b.dataset.index])}
+    dialog.showModal();cue('open')
+  }
+  function branches(pool){
+    const today=directory.day(Date.now()),stamp=JSON.stringify(['warehouse',today])
+    if(stamp!==usageStamp){
+      usageStamp=stamp;events=[]
+      api({action:'history',limit:200}).then(data=>{
+        if(usageStamp!==stamp||!Array.isArray(data.rows))return
+        events=data.rows
+        if(!hasInput&&ready&&view==='list'&&!tools.opened()&&!pending.size&&!confirming&&!sortDraft&&!window.scrollY&&!searching){
+          trail=[];sheetFilter='';renderList()
+        }
+      }).catch(()=>{})
+    }
+    const ranks=directory.usage(pool,events,today)
+    const wanted=sheetFilter&&sheetFilter!==trail[0]?[sheetFilter]:trail
+    const path=[],levels=[]
+    let rows=pool
+    for(let d=0;d<12;d++){
+      if(d&&rows.every(x=>!x.tree[d-1]))break
+      const at=x=>d?x.tree[d-1]||'標準':x.section
+      const keys=[...new Set(rows.map(at))]
+      if(!keys.length)break
+      const weight=k=>ranks.get(JSON.stringify([...path,k]))||0
+      const available=new Set(rows.filter(x=>x.qty>0).map(at))
+      keys.sort((a,b)=>weight(b)-weight(a)||Number(available.has(b))-Number(available.has(a)))
+      const current=keys.includes(wanted[d])?wanted[d]:keys[0]
+      if(!d||keys.length>1)levels.push({d,keys,current})
+      path.push(current);rows=rows.filter(x=>at(x)===current)
+    }
+    trail=path;sheetFilter=path[0]||''
+    const els=[]
+    for(const {d,keys,current} of levels){
+      const line=document.createElement('div');line.className='strip'
+      const rail=document.createElement('div');rail.className='rail'
+      for(const name of keys){
+        const b=document.createElement('button')
+        b.type='button';b.className='chip';b.dataset.level=d;b.dataset.s=name
+        b.setAttribute('aria-pressed',String(name===current));b.textContent=label(name)
+        b.onclick=()=>goBranch(d,name)
+        rail.append(b)
+      }
+      line.append(rail)
+      if(!d||keys.length>4){
+        const more=document.createElement('button');more.className='expandTypes';more.type='button'
+        more.setAttribute('aria-label',d?'種類を一覧で見る':'分類一覧');more.textContent='⌄'
+        more.onclick=()=>selectAll(d,keys)
+        line.append(more)
+      }
+      els.push(line)
+    }
+    nav.replaceChildren(...els)
+    for(const rail of nav.querySelectorAll('.rail')){
+      const b=rail.querySelector('[aria-pressed="true"]')
+      if(b&&b.offsetLeft+b.offsetWidth>rail.clientWidth)rail.scrollLeft=Math.max(0,b.offsetLeft-20)
+    }
+    return rows
+  }
+  function drawStockRow(x,detail){
+    const id=esc(x.id),title=esc(what(x)),n=x.qty,unit=esc(x.unit),spec=esc(tidy(x.spec)||'規格なし')
+    const meta=[x.cat?.part||x.cat?.model,x.cat?.alternative].filter(Boolean).map(esc).join(' ・ ')
+    return '<div class="row'+(n?'':' zero')+'"><button class="ed" type="button" data-detail="'+id+'" aria-label="'+title+'の詳細">'+
+      (detail?'<small>'+esc(x.section)+' ／ '+esc(x.name)+'</small>':'')+'<span class="spec">'+spec+'</span>'+(meta?'<small>'+meta+'</small>':'')+'</button>'+
+      '<button type="button" class="b m" data-id="'+id+'" data-d="-1" aria-label="'+title+'を1つ減らす"'+(n?'':' disabled')+'>−</button>'+
+      '<button type="button" class="qty'+(n?'':' z')+'" data-q="'+id+'" aria-label="'+title+' '+n+unit+'、まとめて増減"><span class="n"'+(n>=1000?' data-wide':'')+'>'+n+'</span><small>'+unit+'</small></button>'+
+      '<button type="button" class="b p" data-id="'+id+'" data-d="1" aria-label="'+title+'を1つ増やす"'+(n>=9999?' disabled':'')+'>＋</button></div>'
+  }
+  function renderList(){
+    if(view!=='list'||!ready)return
+    tools.access(true,true)
+    const q=tidy($('q').value)
+    searching=searching||!!q
+    searchBox.hidden=!searching
+    $('tabBar').hidden=searching
+    $('openSearch').setAttribute('aria-pressed',String(searching))
+    directoryRows=directory.browse(items)
+    byReference=new Map(directoryRows.map(x=>[x.id,x]))
+    const rows=searching?(q?directoryRows.filter(x=>directory.search(x,q)):[]):branches(directoryRows)
+    rows.sort((a,b)=>Number(!a.qty)-Number(!b.qty)||sorter.compare(a.spec,b.spec))
+    const zeros=rows.filter(x=>!x.qty).length
+    let out=searching?'<div class="resultTitle">'+(q?rows.length+'件の検索結果':'全分類から検索　例　エルボ25、KEL25WK')+'</div>':''
+    if(rows.length){
+      const first=rows[0]
+      out+='<section class="tag">'+(searching?'':'<h2>'+tools.heading(first)+'</h2>')
+      for(const [i,x] of rows.slice(0,pageSize).entries()){
+        if(i===rows.length-zeros)out+='<div class="zeroLabel">在庫なし　'+zeros+'規格</div>'
+        out+=drawStockRow(x,searching||first.name!==x.name)
+      }
+      out+='</section>'
+    }
+    if(pageSize<rows.length)out+='<button type="button" id="nextRows">続きを表示</button>'
+    if(searching)out+='<button type="button" id="createItem">＋ 見つからない資材を登録</button>'
+    $('main').removeAttribute('aria-busy');$('main').innerHTML=out
+    if($('nextRows'))$('nextRows').onclick=()=>{pageSize+=70;renderList()}
+    if($('createItem'))$('createItem').onclick=()=>tools.guard(()=>{openForm(null);$('fName').value=q})
+  }
+  $('main').addEventListener('click',e=>{
+    const b=e.target.closest('[data-detail]')
+    if(b&&b.isConnected&&byReference.has(b.dataset.detail))tools.guard(()=>inspect(byReference.get(b.dataset.detail)))
+  })
+  $('openSearch').onclick=()=>tools.guard(()=>{
+    hasInput=true;searching=true;pageSize=70;renderList();window.scrollTo(0,0);$('q').focus();cue('open')
+  })
+  $('q').oninput=()=>{hasInput=true;pageSize=70;if(view==='list')renderList()}
+  $('q').onkeydown=e=>{if(e.key==='Escape')$('closeSearch').click();else if(e.key==='Enter')$('q').blur()}
+  $('closeSearch').onclick=()=>{searching=false;$('q').value='';renderList();cue('back')}
+  function locate(x){
+    if(!x)return
+    const current=directory.browse([x])[0]
+    trail=[current.section,...current.tree];sheetFilter=current.section
+    searching=false;$('q').value='';pageSize=70;hasInput=true
+  }
+  document.addEventListener('pointerdown',()=>{hasInput=true},{capture:true,passive:true})
+
 
   function when(iso) {
     if (!iso) return '';
@@ -440,11 +635,12 @@ body.pending{padding-bottom:calc(220px + env(safe-area-inset-bottom))}
       const retired=new Set();
       const line = r => {
         const code=eventKey(r.id,r.at),invalid=retired.has(r.id);
+        const initial=r.op==='追加'&&Number(r.after)>0&&Number(r.after)<=50
         if(['削除','追加'].includes(r.op))retired.add(r.id);
         const what = esc(tidy(r.name)) + ' ' + esc(tidy(r.spec));
         if (r.op === 'change') return what + '　<span class="d ' + (r.delta < 0 ? 'm' : 'p') + '">' + (r.delta > 0 ? '＋' : '−') + esc(Math.abs(r.delta)) + '</span>　' + esc(r.before) + ' → ' + esc(r.after) +
           (restored.has(code)?'　<span>取り消し済み</span>':!invalid && matchesHistory(r) && r.delta ? '<button data-event="'+esc(code)+'" class="rev" type="button" data-rev="' + esc(r.id) + '" data-d="' + (-r.delta) + '" data-w="' + esc(tidy(r.name) + ' ' + tidy(r.spec)) + '">戻す</button>' : '');
-        if (r.op === '追加') return '<b>追加</b>　' + what + '（数 ' + esc(r.after) + '）';
+        if (r.op === '追加') return '<b>追加</b>　' + what + '（数 ' + esc(r.after) + '）'+(restored.has(code)?' 取り消し済み':initial&&!invalid&&matchesHistory(r)?'<button class="rev" type="button" data-rev="'+esc(r.id)+'" data-event="'+esc(code)+'" data-d="'+(-Number(r.after))+'" data-w="'+esc(tidy(r.name)+' '+tidy(r.spec))+'">戻す</button>':'');
         if (r.op === '変更') return '<b>名前を直した</b>　' + esc(tidy(r.before)) + ' → ' + esc(tidy(r.after));
         if (r.op === '削除') return '<b>削除</b>　' + what + '（' + esc(tidy(r.before)) + '）';
         if (['タブ名変更','資材移動','資材並べ替え'].includes(r.op))return '<b>'+esc(r.op)+'</b>　'+esc(r.before)+' → '+esc(r.after);
@@ -457,11 +653,12 @@ body.pending{padding-bottom:calc(220px + env(safe-area-inset-bottom))}
     } catch (e) { if(view!=='log'||ticket!==historyRun)return; $('main').innerHTML = '<p class="msg">' + esc(errText(e)) + '</p>'; }
   }
 
-  function render() { view === 'list' ? (chips(), renderList()) : ($('chips').innerHTML = '', renderLog()); }
+  function render() { view === 'list' ? renderList() : ($('chips').innerHTML = '', renderLog()); }
 
   // 通知：うまくいった時は丸と✓を描く。うまくいかなかった時は赤い「!」。取り消せる間は下の線が縮んでいく
   const MARK_OK = 'M8 13.5l3.2 3.2L18.5 9.5', MARK_ERR = 'M13 7.5v7M13 18.3v.2', TOAST_MS = 6000;
   function toast(text, undo, isErr) {
+    undo=null
     const t = $('toast');
     t.classList.remove('on', 'timed', 'err'); void t.offsetWidth;
     $('toastText').textContent = text;
@@ -482,79 +679,78 @@ body.pending{padding-bottom:calc(220px + env(safe-area-inset-bottom))}
     q.classList.remove('up', 'down'); void q.offsetWidth; q.classList.add(d > 0 ? 'up' : 'down');
   }
 
-  // ---- ＋－は、まとめて押せる。手を止めて少したつと「確定する？取り消す？」を聞く ----
-  // 確定するまで表には送らない。確定した分は「記録」に残り、あとから「最近の記録」の「戻す」で元に戻せる
-  const IDLE_MS = 2500, MAX_STEP = 50;
-  const pending = new Map();   // id → まだ確定していない増減
-  let idleTimer = null, confirming = false;
-  const shownQty = x => x.qty + (pending.get(x.id) || 0);
-  const what = x => tidy(x.name) + ' ' + tidy(x.spec);
-  const signed = d => (d > 0 ? '＋' : '−') + Math.abs(d);
-
-  function tap(id, d) {
-    const x = rowFor(id);
-    if (!x || confirming || busy.has(id) || sending||reading) return;
-    const p = (pending.get(id) || 0) + d;
-    if (x.qty+p>9999 || x.qty + p < 0 || Math.abs(p) > MAX_STEP) { cue('error'); if (navigator.vibrate) navigator.vibrate([20, 40, 20]); return; }
-    if (p === 0) pending.delete(id); else pending.set(id, p);
-    hideToast(); hideConfirm();
-    paintRow(x); bump(id, d); cue('count');
-    if (navigator.vibrate) navigator.vibrate(10);
-    clearTimeout(idleTimer);
-    if (pending.size) idleTimer = setTimeout(showConfirm, IDLE_MS);
+  // ± は表示をすぐ変え、連打分をまとめて順番に保存する。結果不明の再送はしない。
+  const pending=new Map()
+  const what=x=>tidy(x.name)+' '+tidy(x.spec)
+  let confirming=false,idleTimer
+  function showConfirm(){ $('syncState').textContent='保存中…' }
+  function hideConfirm(){ $('syncState').textContent='' }
+  function tap(id,d){
+    if(!ready||view!=='list'||sortDraft||tools.opened()||$('sheet').classList.contains('on'))return
+    const ref=byReference.get(id)
+    if(!ref||![1,-1].includes(d))return
+    let job=pending.get(id)
+    if(!job){
+      if(!confirming&&(sending||busy.size||reading))return
+      job={id,base:{...ref},target:ref.qty}
+    }
+    const n=job.target+d
+    if(n<0||n>9999||Math.abs(n-job.base.qty)>50){cue('error');return}
+    hasInput=true;pending.set(id,job);job.target=n
+    const q=document.querySelector('.qty[data-q="'+CSS.escape(id)+'"]')
+    if(q){
+      q.querySelector('.n').textContent=n
+      q.querySelector('.n').toggleAttribute('data-wide',n>=1000)
+      q.setAttribute('aria-label',what(ref)+' '+n+ref.unit+'、まとめて増減')
+      q.classList.toggle('z',!n)
+      q.parentElement.querySelector('[data-d="-1"]').disabled=n===0
+      q.parentElement.querySelector('[data-d="1"]').disabled=n===9999
+      bump(id,d)
+    }
+    hideToast();showConfirm();cue('count')
+    if(!confirming){
+      clearTimeout(idleTimer)
+      idleTimer=setTimeout(flushSteps,230)
+    }
   }
-
-  // 1行だけ描き直す（数字の動きを消さないため）
-  function paintRow(x) {
-    const q = document.querySelector('.qty[data-q="' + CSS.escape(x.id) + '"]');
-    if (!q) { renderList(); return; }
-    const p = pending.get(x.id) || 0, n = shownQty(x);
-    q.querySelector('.n').textContent = n;
-    q.setAttribute('aria-label',what(x)+' '+n+'個、まとめて増減');q.querySelector('.n').toggleAttribute('data-wide',n>=1000);
-    q.classList.toggle('z', n <= 0); q.classList.toggle('pend', !!p);
-    let badge = q.querySelector('.pd');
-    if (p) { if (!badge) { badge = document.createElement('span'); badge.className = 'pd'; q.appendChild(badge); } badge.textContent = signed(p); badge.className = 'pd ' + (p > 0 ? 'p' : 'm'); }
-    else if (badge) badge.remove();
-    q.parentElement.querySelectorAll('button[data-id]').forEach(b => { b.disabled = busy.has(x.id) || (b.dataset.d === '-1' && n <= 0)||(b.dataset.d==='1' && n>=9999); });
-    const ed = q.parentElement.querySelector('.ed');
-    if (ed && x.updatedBy && x.updatedBy !== 'エクセルから移行') { let w = ed.querySelector('.who'); if (!w) { w = document.createElement('span'); w.className = 'who'; ed.appendChild(w); } w.textContent = x.updatedBy + '・' + when(x.updatedAt); }
+  async function flushSteps(){
+    if(confirming||!pending.size)return
+    clearTimeout(idleTimer)
+    confirming=true
+    let failure
+    try{
+      while(pending.size){
+        const [original,job]=pending.entries().next().value
+        const b=job.base,target=job.target,d=target-b.qty
+        if(!d){pending.delete(original);continue}
+        const current=rowFor(b.id)
+        if(!current||current.name!==b.name||current.sheet!==b.sheet||current.spec!==b.spec||current.qty!==b.qty)throw Error('changed')
+        const result=await send([{id:b.id,d}])
+        if(result.failed.length||result.ok.length!==1)throw result.error||Error('unavailable')
+        const saved=result.ok[0].x
+        if(!saved||saved.qty!==target)throw Error('changed')
+        job.base={...saved}
+        if(job.target===target)pending.delete(original)
+      }
+    }catch(e){failure=e;pending.clear()}
+    finally{confirming=false;hideConfirm()}
+    render()
+    if(failure){
+      cue('error')
+      toast('保存結果を「最近の記録」で確認してください。'+errText(failure),null,true)
+      await load()
+    }
   }
+  document.addEventListener('visibilitychange',()=>{if(document.hidden)flushSteps()})
+  window.addEventListener('pagehide',flushSteps)
+  window.addEventListener('beforeunload',e=>{if(pending.size||sending){e.preventDefault();e.returnValue=''}})
+  document.addEventListener('click',e=>{
+    if(!pending.size)return
+    const b=e.target.closest('button,select,input')
+    if(!b||b.matches('#main button[data-id]'))return
+    e.stopImmediatePropagation();e.preventDefault();showConfirm();flushSteps()
+  },true)
 
-  function showConfirm() {
-    if (!pending.size) return;
-    const list = [...pending].map(([id, d]) => ({ x: rowFor(id), d })).filter(v => v.x);
-    $('cfList').innerHTML = list.map(v => '<div><span class="w">' + esc(what(v.x)) + '</span><span class="v">' + esc(v.x.qty) + ' → <b>' + esc(v.x.qty + v.d) + '</b><span class="d ' + (v.d > 0 ? 'p' : 'm') + '">（' + signed(v.d) + '）</span></span></div>').join('') +
-      '';
-    $('cfTitle').textContent = list.length > 1 ? list.length + ' 件の変更を確定しますか？' : 'この変更を確定しますか？';
-    $('confirm').removeAttribute('inert'); $('confirm').removeAttribute('aria-hidden'); $('confirm').classList.add('on'); document.body.classList.add('pending');
-    if (navigator.vibrate) navigator.vibrate(15);
-  }
-  function hideConfirm() { $('confirm').setAttribute('inert',''); $('confirm').setAttribute('aria-hidden','true'); $('confirm').classList.remove('on'); document.body.classList.remove('pending'); }
-
-  // 取り消す：表には何も送っていないので、画面の数を元に戻すだけ
-  $('cfCancel').addEventListener('click', () => {
-    if (confirming) return;
-    const ids = [...pending.keys()]; const back = new Map(pending);
-    pending.clear(); clearTimeout(idleTimer); hideConfirm();
-    ids.forEach(id => { const x = rowFor(id); if (x) { paintRow(x); bump(id, -back.get(id)); } });
-    if (onlyHave) renderList();
-    cue('back'); toast('取り消しました（数は変えていません）');
-  });
-
-  // 確定する：1品ずつ表に送る。だれが・いつ・前と後の数が「記録」に残る
-  $('cfOk').addEventListener('click', async () => {
-    if (confirming || !pending.size) return;
-    const list = [...pending].map(([id, d]) => ({ id, d }));
-    confirming = true; busyBtn($('cfOk'), true); $('cfCancel').disabled = true;
-    const finishSound=beginCue();
-    const done = await send(list);
-    finishSound(done.failed.length || done.ok.length!==list.length ? 'error' : 'saved');
-    pending.clear(); confirming = false; busyBtn($('cfOk'), false); $('cfCancel').disabled = false; hideConfirm();
-    render();
-    if (done.failed.length) toast(errText(done.error), null, true);
-    else toast(done.ok.length > 1 ? done.ok.length + ' 件を確定しました' : '確定しました（' + what(done.ok[0].x) + '：' + done.ok[0].x.qty + '）',
-      () => undoSent(done.ok));
-  });
 
   // 倉庫は各品目ごとに保存。先に全件照合して、結果不明時は自動再送しない。
   let sending=false,reading=false,historyRun=0;
@@ -668,12 +864,12 @@ body.pending{padding-bottom:calc(220px + env(safe-area-inset-bottom))}
     const list=data.rows.map((r,i)=>{
       if(r.id)return {id:r.id,d:r.qty};
       const similar=items.find(x=>entry.equivalent(r.name,x.name));
-      const sample={id:'~order:'+i,virtual:true,name:similar?.name||r.name,sheet:similar?.sheet||r.name,spec:r.spec,qty:0};
+      const sample={id:'~order:'+i,virtual:true,name:similar?.name||r.name,sheet:similar?.sheet||r.sheet||r.name,spec:r.spec,qty:0};
       return {id:sample.id,d:r.qty,sample};
     });
     const r=await send(list,data);
     if(r.error){if(r.error.message!=='duplicate_photo')render();throw r.error}
-    sheetFilter='';$('q').value='';render();window.scrollTo(0,0);
+    searching=false;sheetFilter='';$('q').value='';render();window.scrollTo(0,0);
   }
 
   // 確定した直後の「取り消し」：逆の数を送る（これも記録に残る）
@@ -777,11 +973,11 @@ body.pending{padding-bottom:calc(220px + env(safe-area-inset-bottom))}
         if(fresh.some(x=>x.sheet===body.sheet&&entry.equivalent(body.name,x.name)&&entry.specKey(x.spec)===entry.specKey(body.spec)))throw Error('duplicate');
         const j = await api(Object.assign({ action: 'add', qty: Math.max(0, Math.floor(Number($('fQty').value) || 0)) }, body));
         items.push(j.item); sortItems();
-        if (j.item.qty <= 0 && onlyHave) { allMode(true); }
+
         toast('足しました（' + body.name + ' ' + body.spec + '）');
       }
       if(!editing){sheetFilter=body.sheet;$('q').value=''}
-      finishSound(editing?'changed':'saved'); closeForm(); render();
+      locate(items.find(x=>x.sheet===body.sheet&&x.name===body.name&&String(x.spec)===body.spec));finishSound(editing?'changed':'saved'); closeForm(); render();
     } catch (err) { finishSound('error'); $('fErr').textContent = errText(err); }
     finally { $('fCancel').disabled=false;busyBtn($('fOk'), false); }
   });
@@ -848,7 +1044,7 @@ body.pending{padding-bottom:calc(220px + env(safe-area-inset-bottom))}
   }
   function chooseInner(next){
     if(!readyToSwitch()||!sortFrom.length)return
-    const keep=isInner()?$('innerFrom').value:sheetFilter
+    const keep=isInner()?$('innerFrom').value:$('tabTarget').value
     $('innerFrom').innerHTML=sortFrom.map(s=>'<option value="'+esc(s)+'">'+esc(tabTitle(s))+'（'+tabCounts(s)+'件）</option>').join('')
     if(sortFrom.includes(keep))$('innerFrom').value=keep
     mode=next;plan=null
@@ -949,7 +1145,7 @@ body.pending{padding-bottom:calc(220px + env(safe-area-inset-bottom))}
     innerReview=true;paintInner();unlockAt=performance.now()+450;cue('confirm')
   }
   $('renameMode').onclick=()=>{if(mode!=='rename')chooseInner('rename')}
-  $('insideMode').onclick=()=>{if(mode!=='rank'&&mode!=='move')chooseInner('rank')}
+  $('insideMode').onclick=()=>{if(mode!=='move')chooseInner('move')}
   $('innerRank').onclick=()=>{if(mode!=='rank')chooseInner('rank')}
   $('innerMove').onclick=()=>{if(mode!=='move')chooseInner('move')}
   $('innerFrom').onchange=()=>{if(!sortSaving&&!orderChanged()){setupInner();cue('select')}}
@@ -983,7 +1179,7 @@ body.pending{padding-bottom:calc(220px + env(safe-area-inset-bottom))}
       }
       if(!Array.isArray(saved)||!compare(saved))throw Error('uncertain')
       items=saved;sortItems();sheetFilter=body.to;$('q').value=''
-      if(!items.some(x=>x.sheet===sheetFilter&&x.qty>0))allMode(true)
+      searching=false;trail=[]
       closeSort();render();finish('changed');toast(text)
     }catch(e){
       finish('error');closeSort();render()
@@ -1114,16 +1310,16 @@ body.pending{padding-bottom:calc(220px + env(safe-area-inset-bottom))}
     unlockAt=performance.now()+450
     cue('confirm')
   }
-  function openSort(){
+  function openSort(selected=sheetFilter,action='rename'){
     sortFrom=[...new Set(items.map(x=>x.sheet))];sortDraft=sortFrom.slice();sortMoved='';plan=null
     mode='order';resetInner()
     $('tabTarget').innerHTML=sortFrom.map(s=>'<option value="'+esc(s)+'">'+esc(tabTitle(s))+'（'+tabCounts(s)+'件）</option>').join('')
-    if(sortFrom.includes(sheetFilter))$('tabTarget').value=sheetFilter
+    if(sortFrom.includes(selected))$('tabTarget').value=selected
     $('mergeReview').replaceChildren()
-    renderSort();displayMode('order')
+    chooseInner(action);$('innerFrom').value=sortFrom.includes(selected)?selected:sortFrom[0];setupInner()
     hideToast();$('sortSheet').classList.add('on');$('sortSheet').setAttribute('aria-hidden','false')
     $('sortPanel').setAttribute('aria-modal','true')
-    $('sortPanel').scrollTop=0;$('sortMode').focus({preventScroll:true});cue('open')
+    $('sortPanel').scrollTop=0;$('innerFrom').focus({preventScroll:true});cue('open')
   }
   function closeSort(){
     drag=null;plan=null;sortDraft=null;innerPlan=null;innerReview=false;resourceMap.clear()
@@ -1147,10 +1343,10 @@ body.pending{padding-bottom:calc(220px + env(safe-area-inset-bottom))}
       choices[e.shiftKey?choices.length-1:0]?.focus()
     }
   },true)
-  $('sortBtn').onclick=()=>{if(!sortDraft&&view==='list'&&!$('quick').hidden)tools.guard(openSort)}
+  $('sortBtn').onclick=()=>{menu.close();tools.guard(()=>{if(!items.length){openForm(null);return}openSort()})}
   $('anotherTab').onclick=()=>{if(!sortSaving&&!drag&&!orderChanged()){closeSort();tools.tabDraft('')}}
   $('sortMode').onclick=()=>goMain('order')
-  $('mergeMode').onclick=()=>{if(mode!=='review')goMain('merge')}
+  $('mergeMode').onclick=()=>{if(mode!=='review'){if(isInner())$('tabTarget').value=$('innerFrom').value;goMain('merge')}}
   $('tabTarget').onchange=()=>{renderSources();cue('select')}
   $('tabSources').onchange=()=>{updatePlan();cue('select')}
   $('sCancel').onclick=()=>{if(!sortSaving){if(innerReview){innerReview=false;paintInner()}else if(mode==='review')displayMode('merge');else closeSort();cue('back')}}
@@ -1231,7 +1427,7 @@ body.pending{padding-bottom:calc(220px + env(safe-area-inset-bottom))}
       else await saveMerge(selected)
       if(!ordering){
         sheetFilter=selected.target;$('q').value=''
-        if(!items.some(x=>x.sheet===sheetFilter&&x.qty>0))allMode(true)
+        searching=false;trail=[]
       }
       sortItems();closeSort();render();finishSound('changed')
       toast(ordering?'タブの順番を変更しました':selected.rows.length+'件を「'+label(selected.target)+'」に統合しました')
@@ -1253,14 +1449,6 @@ body.pending{padding-bottom:calc(220px + env(safe-area-inset-bottom))}
     d.onclose=()=>d.remove()
     document.body.append(d);d.showModal()
   }
-  $('chips').addEventListener('click',e=>{
-    const b=e.target.closest('.chip[data-s]')
-    if(!b||sortDraft||!ready)return
-    if(sheetFilter!==b.dataset.s)cue('select')
-    sheetFilter=b.dataset.s;chips();animateNext=true;renderList()
-  })
-  $('q').addEventListener('input', () => view === 'list' && renderList());
-  $('have').addEventListener('click',toggleAll);
   $('undo').addEventListener('click', () => { if($('undo').hidden||!$('toast').classList.contains('on'))return; const u=lastUndo; hideToast(); if(u)u(); });
   $('tabList').addEventListener('click', () => { if(view!=='list')cue('slide'); view = 'list'; animateNext = true; $('tabList').setAttribute('aria-selected', true); $('tabLog').setAttribute('aria-selected', false); render(); });
   $('tabLog').addEventListener('click', () => { if(view!=='log')cue('slide'); view = 'log'; $('tabLog').setAttribute('aria-selected', true); $('tabList').setAttribute('aria-selected', false); render(); });
@@ -1286,7 +1474,7 @@ body.pending{padding-bottom:calc(220px + env(safe-area-inset-bottom))}
   document.addEventListener('click',e=>{
     if(e.target.closest('button'))prioritizeInput();
     if(!ready && e.target.closest('#retryList'))return;
-    if((reading||sending||busy.size)&&!tools.opened()){e.stopImmediatePropagation();return}
+    if((reading||sending||busy.size)&&!tools.opened()&&!(confirming&&e.target.closest('#main button[data-id]'))){e.stopImmediatePropagation();return}
     if(!ready || (pending.size && e.target.closest('.tabs,.ed,.sort,.addbtn'))){
       e.stopImmediatePropagation();if(ready)showConfirm();
     }

@@ -1,174 +1,3 @@
-// 横から見た継手の輪郭を端末内で比較する。向きと大きさは自由。口径や個数は推定しない。
-(function(root){
-'use strict'
-function cutout({width:w,height:h,data:a}){
- if(Math.min(w,h)<44||w*h>320*320)return {issue:'small'}
- // 四隅の代表色を補間して、緩やかな明暗差がある背景も除く。
- const at=(i,c)=>a[i*4+c]*a[i*4+3]/255+255-a[i*4+3]
- const median=t=>t.sort((a,b)=>a-b)[t.length>>1]
- const sample=(right,bottom)=>{
-   const colors=[[],[],[]]
-   for(let y=1;y<=7;y++)for(let x=1;x<=7;x++){
-     const i=(bottom?h-1-y:y)*w+(right?w-1-x:x)
-     colors.forEach((r,c)=>r.push(at(i,c)))
-   }
-   return colors.map(median)
- }
- const [tl,tr,bl,br]=[sample(0,0),sample(1,0),sample(0,1),sample(1,1)]
- const diff=new Uint8Array(w*h),edge=[],hist=Array(256).fill(0)
- for(let y=0;y<h;y++)for(let x=0;x<w;x++){
-   const i=y*w+x,u=x/w,v=y/h
-   let d=0
-   for(let c=0;c<3;c++){
-     const bg=(1-v)*(tl[c]*(1-u)+tr[c]*u)+v*(bl[c]*(1-u)+br[c]*u)
-     d+=(bg-at(i,c))**2
-   }
-   const value=Math.min(255,Math.round(Math.sqrt(d/3)))
-   diff[i]=value;hist[value]++
-   if(x<3||y<3||x>=w-3||y>=h-3)edge.push(value)
- }
- let high=255,n=0
- while(high>0&&(n+=hist[high])<w*h*.04)high--
- const noise=median(edge)
- if(high<17&&hist.slice(40).reduce((a,b)=>a+b,0)>w*h*.003)return {issue:'small'}
- if(high<17||noise>high*.57)return {issue:'contrast'}
- const threshold=Math.max(13,noise*2.1,Math.min(32,high*.18))
- const mask=new Uint8Array(w*h)
- for(let y=1;y<h-1;y++)for(let x=1;x<w-1;x++){
-   const i=y*w+x
-   let count=0
-   for(let j=-w;j<=w;j+=w)for(let k=-1;k<=1;k++)if(diff[i+j+k]>threshold)count++
-   if(count>=5)mask[i]=1
- }
- const queue=new Int32Array(w*h)
- function grow(start,from,to,visit){
-   let end=1;queue[0]=start;mask[start]=to
-   for(let k=0;k<end;k++){
-     const i=queue[k],x=i%w;visit(i)
-     for(const step of [-1,1,-w,w]){
-       if((!x&&step===-1)||(x===w-1&&step===1))continue
-       const j=i+step
-       if(mask[j]===from){mask[j]=to;queue[end++]=j}
-     }
-   }
-   return end
- }
- let major=[],second=0
- for(let i=0;i<w*h;i++)if(mask[i]===1){
-   const group=[]
-   grow(i,1,2,j=>group.push(j))
-   if(group.length>major.length){second=major.length;major=group}
-   else second=Math.max(second,group.length)
- }
- if(major.length<w*h*.029)return {issue:'small'}
- if(second>major.length*.28)return {issue:'many'}
- mask.fill(0)
- let touching=0
- for(const i of major){
-   const x=i%w
-   if(x<2||x>=w-2||i<2*w||i>=w*(h-2))touching++
-   mask[i]=1
- }
- if(touching>(w+h)*.31)return {issue:'edge'}
- grow(0,0,3,()=>{})
- const points=[]
- for(let i=0;i<w*h;i++)if(mask[i]!==3)points.push([i%w,Math.floor(i/w)])
- if(points.length>w*h*.79)return {issue:'edge'}
- return {points}
-}
-// 中心から輪郭までの距離を角度別に集計し、回転と左右の反転を許して比較。
-const bins=72
-function profile(points){
- let x=0,y=0
- for(const [a,b] of points){x+=a;y+=b}
- x/=points.length;y/=points.length
- const r=new Float32Array(bins)
- for(const [a,b] of points){
-   const dx=a-x,dy=b-y,k=Math.floor((Math.atan2(dy,dx)/Math.PI+1)*bins/2)%bins
-   r[k]=Math.max(r[k],Math.hypot(dx,dy))
- }
- const t=r.map((v,k)=>(v*2+r[(k+bins-1)%bins]+r[(k+1)%bins])/4)
- const scale=Math.sqrt(points.length/Math.PI)
- return t.map(x=>x/scale)
-}
-let patterns
-function templates(){
- const all=[]
- function add(name,test,stretch=1){
-   const points=[]
-   for(let i=-66;i<=66;i++)for(let j=-66;j<=66;j++)
-     if(test(i,j))points.push([i,j*stretch])
-   all.push([name,profile(points)])
- }
- for(const k of [16,21,26,30]){
-   const ring=x=>x>36&&x<50?4:0
-   for(const ratio of [1,.82]){
-     add('チーズ',(x,y)=>Math.abs(x)<50&&Math.abs(y)<k||y>0&&y<k+14&&Math.abs(x)<k,ratio)
-     add('チーズ',(x,y)=>Math.abs(x)<50&&Math.abs(y)<k+ring(Math.abs(x))||y>0&&y<50&&Math.abs(x)<k+ring(y),ratio)
-     add('エルボ',(x,y)=>{
-       x+=10;y+=10
-       if(x>=0&&y>=0)return Math.abs(Math.hypot(x,y)-30)<k
-       return x<0&&x>=-32&&Math.abs(y-30)<k+(x<-18?4:0)||y<0&&y>=-32&&Math.abs(x-30)<k+(y<-18?4:0)
-     },ratio)
-     add('エルボ',(x,y)=>x>=-43&&x<=20&&Math.abs(y-18)<k||y>=-43&&y<=18&&Math.abs(x-18)<k||Math.hypot(x-18,y-18)<k,ratio)
-     add('45°エルボ',(x,y)=>x<0?x>=-49&&Math.abs(y+9)<k+ring(-x):Math.abs(y+9-x*.414)<k*1.08&&x*.924+(y+9)*.383<48,ratio)
-     add('45°エルボ',(x,y)=>Math.abs(y+11-Math.abs(x)*.414)<k*1.08&&Math.abs(x)*.924+(y+11)*.383<48,ratio)
-   }
-   add('レジューサー',(x,y)=>Math.abs(x)<45&&Math.abs(y)<k*(x<-13?1.42:x>12?.8:1.1-.025*x)+ring(Math.abs(x)))
-   add('ニップル',(x,y)=>Math.abs(x)<48&&Math.abs(y)<k+(Math.abs(x)<12?7:0))
-   add('ボールバルブ',(x,y)=>Math.abs(x)<43&&Math.abs(y-16)<k*.77||Math.abs(x)<k&&Math.abs(y-16)<k||Math.abs(x)<10&&y>-31&&y<14||x>-13&&x<63&&Math.abs(y+31)<6)
- }
- for(const k of [5,9,12,16,21,26,32,37,42,47]){
-   const name=k<15?'直管':'ソケット'
-   add(name,(x,y)=>Math.abs(x)<48&&Math.abs(y)<k)
-   add(name,(x,y)=>Math.abs(x)<48&&Math.abs(y)<k+(Math.abs(x)>34?4:0))
-   add(name,(x,y)=>((Math.max(0,Math.abs(x)-41)/7)**2+(y/k)**2)<1)
- }
- return all
-}
-function identify(pixels){
- const cut=cutout(pixels)
- if(!cut.points)return {reason:cut.issue,names:[]}
- const shape=profile(cut.points),scores=new Map()
- if(!patterns)patterns=templates()
- for(const [name,pattern] of patterns){
-   let best=scores.get(name)??Infinity
-   for(let k=0;k<bins;k++)for(const dir of [-1,1]){
-     let sum=0
-     for(let i=0;i<bins&&sum<best;i++)sum+=(shape[i]-pattern[(k+bins+dir*i)%bins])**2
-     if(sum<best)best=sum
-   }
-   scores.set(name,best)
- }
- const list=[...scores].sort((a,b)=>a[1]-b[1])
- if(list[0][1]/bins>.048)return {reason:'unknown',names:[]}
- const names=list.filter(x=>x[1]<=list[0][1]*1.6+.42).map(x=>x[0])
- if(names[0]==='ソケット'){
-   names.splice(1,0,'ニップル',scores.get('レジューサー')<scores.get('ニップル')?'ブッシング':'ユニオン')
- }
- if(names[0]==='ニップル')names.splice(1,0,'ソケット')
- else if(names.includes('ニップル')&&!names.includes('ソケット'))names.push('ソケット')
- if(names[0]==='レジューサー')names.splice(1,0,'ブッシング')
- return {names:[...new Set(names)].slice(0,3)}
-}
-function tag(text,catalog,entry){
- const raw=String(text||'').normalize('NFKC').toUpperCase().replace(/[【】()「」]/g,'')
- // 文字認識で小さな濁点が落ちた場合も、候補までに留める。
- const word=entry.nameKey(raw).replace(/チース(?![ァ-ヶ])/g,'チーズ').replace(/エルホ/g,'エルボ').replace(/ニッフル/g,'ニップル')
- const names=new Set()
- for(const {name} of catalog){
-   const key=entry.nameKey(name).replace(/白$/,'')
-   if(key.length<2||!word.includes(key))continue
-   if((key==='エルボ'&&word.includes('45°エルボ'))||word.includes('異径'+key))continue
-   names.add(key)
- }
- const sizes=new Set([...raw.matchAll(/(?:^|[^\d.])(\d{1,3}\s*A?\s*[×*X]\s*\d{1,3}\s*A?|\d{1,3}\s*A)(?![A-Z\d])/g)].map(m=>entry.specKey(m[1])))
- return {names:[...names],size:sizes.size===1?[...sizes][0]:''}
-}
-const api={identify,tag}
-if(typeof module!=='undefined'&&module.exports)module.exports=api
-else root.StockPhoto=api
-})(typeof window==='undefined'?null:window);
 // 写真と認識途中の文字はブラウザだけに保持。確定した明細と画像のハッシュだけを送る。
 window.mountReceipts=function(ctx){
  const cue=name=>ctx.cue?.(name)
@@ -178,6 +7,59 @@ window.mountReceipts=function(ctx){
  const fileURL=$('imagePreview')
  const note=document.createElement('p');note.className='checkNote';note.textContent=ctx.field?'写真と照らし合わせて、届いた分だけを反映してください。':'届いた分だけを確認してください。倉庫には1品ずつ順に保存します。画面を閉じずにお待ちください。';$('summaryRows').after(note)
  $('camera').insertAdjacentHTML('afterbegin','<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 6h5l2-3h4l2 3h5v14H3z"/><circle cx="12" cy="13" r="4"/></svg>')
+ const book=window.StockEntry.directory
+ const paste=document.createElement('details')
+ paste.id='pasteBox'
+ paste.innerHTML='<summary>明細を貼り付ける</summary><textarea id="orderPaste" rows="4" maxlength="6000" placeholder="1行に1品目　例　KEL25WK 4個"></textarea><button type="button" class="outline wide" id="readPaste">明細を追加</button>'
+ $('scanStatus').before(paste)
+ function fillOrder(row){
+   const raw=String(row.raw||'').normalize('NFKC').replace(/[_＿]+/g,' ').trim()
+   const counts=[...raw.matchAll(/(\d+)\s*(個|本|枚|巻|組|ケ|こ|コ|ヶ|点|箱)/g)]
+   const qty=counts.length===1?counts[0]:!counts.length&&raw.match(/\s+(\d+)\s*$/)
+   const text=qty?raw.replace(qty[0],'').trim():raw
+   if(!text||counts.length>1)return {...row,n:''}
+   const subject=text.replace(/(45|90)\s*["“”″゜º](?=\s|\d|$)/g,'$1°')
+   const hits=book.resolve(subject,ctx.items())
+   const n=row.n||(qty?.[2]||(!row.unsure&&!/[¥￥円.,]|単価|価格|金額/.test(raw))?qty?.[1]:'')||''
+   if(hits.length!==1){
+     if(hits.length>1&&row.name&&!ctx.items().some(x=>window.StockEntry.equivalent(row.name,x.name)&&window.StockEntry.specKey(row.size)===window.StockEntry.specKey(x.spec)))return {...row,name:'',n}
+     return {...row,n}
+   }
+   const x=hits[0]
+   const unit=qty?.[2]?.replace(/[ケこコヶ]/g,'個')
+   return {...row,name:x.name,size:x.spec,n:unit&&unit!==x.unit?'':n}
+ }
+ $('readPaste').onclick=()=>{
+   if($('scanMore').disabled||photo.dataset.saving)return
+   const lines=$('orderPaste').value.split(/\r?\n/).map(x=>x.trim()).filter(x=>x&&!/^(注文書|品名.*数量|合計|小計|消費税)/.test(x))
+   if(!lines.length||sheet.children.length+lines.length>80){scanStatus.textContent='明細を1〜80行で入力してください。';return}
+   for(const raw of lines)addLine({...fillOrder({raw}),unsure:true})
+   $('orderPaste').value='';paste.open=false;planOrder()
+   scanStatus.textContent='届いた分だけチェックしてください。品名や規格は「選び直す」で修正できます。'
+ }
+ function addPicker(line){
+   const edit=document.createElement('details')
+   edit.innerHTML='<summary>品名・規格を選び直す</summary><input type="search" aria-label="注文書の資材を検索" placeholder="品番・規格・品名"><div></div>'
+   const input=edit.querySelector('input'),out=edit.querySelector('div')
+   const [name,size]=line.querySelectorAll('.inputs input')
+   input.oninput=()=>{
+     const q=input.value.trim()
+     out.replaceChildren()
+     if(!q)return
+     const hits=book.browse(ctx.items()).filter(x=>book.search(x,q)).sort((a,b)=>Number(!!a.virtual)-Number(!!b.virtual))
+     for(const x of hits.slice(0,16)){
+       const b=document.createElement('button');b.type='button';b.className='wide'
+       b.textContent=x.name+' '+x.spec+(x.cat?.part?'　'+x.cat.part:'')
+       b.onclick=()=>{name.value=x.name;size.value=x.spec;edit.open=false;planOrder();cue('select')}
+       out.append(b)
+     }
+     if(hits.length>16)out.append('規格や型式を追加して絞り込めます。')
+     if(!hits.length)out.append('見つかりません。品名と規格を直接入力してください。')
+   }
+   edit.ontoggle=()=>{if(edit.open){input.value=[name.value,size.value].filter(Boolean).join(' ');input.oninput();input.focus()}}
+   line.append(edit)
+ }
+
  let ticket=0,confirmedKey='',photoKey='',worker,controller
  function readRows(words){
    const lines=[]
@@ -245,7 +127,7 @@ function addLine({name='',size='',n='',raw='',unsure=true}={}){
  const d=document.createElement('div');d.className='scanLine';
  d.innerHTML=`<label class="tick"><input class="picked" type="checkbox" ${unsure?'':'checked'}>届いた分<span class="muted">${esc(raw)}</span></label>
  <div class="inputs"><input aria-label="資材名" placeholder="資材名" maxlength="55" value="${esc(name)}"><input aria-label="規格" maxlength="35" placeholder="サイズ" value="${esc(size)}"><input aria-label="届いた数" inputmode="numeric" placeholder="数量" value="${esc(n)}"></div><div class="rowInfo"></div>`;
- sheet.append(d)
+ sheet.append(d);addPicker(d)
 }
 function planOrder(){
   const plan=new Map(),entry=window.StockEntry
@@ -255,7 +137,7 @@ function planOrder(){
     const info=line.querySelector('.rowInfo');info.textContent='';line.classList.toggle('pickedRow',picked)
     if(!picked)continue
     let [name,size,n]=[...line.querySelectorAll('.inputs input')].map(e=>e.value.trim())
-    name=name.replace(/[\s　]+/g,' ');size=spec(size);n=n.normalize('NFKC')
+    name=name.replace(/[\s　]+/g,' ');size=spec(size);n=n.normalize('NFKC');const master=book.lookup({name,spec:size});if(master)size=master.spec
     const fail=t=>{info.textContent=t;errors++}
     if(!name||!size||!(/^[1-9]\d{0,3}$/.test(n))||size==='0A'||[name,size].some(s=>/^[=+@-]/.test(s))){
       fail('品名・サイズ・1〜9999の数量を確認');continue
@@ -267,8 +149,8 @@ function planOrder(){
     const oldRows=matches.filter(x=>entry.specKey(x.spec)===entry.specKey(size))
     if(oldRows.length>1){fail('同じ規格の資材が複数あります。個別に確認してください');continue}
     const old=oldRows[0]
-    const savedName=old?.name||matches[0]?.name||name
-    const group=old?.sheet||matches[0]?.sheet||name
+    const savedName=old?.name||matches[0]?.name||master?.name||name
+    const group=old?.sheet||matches[0]?.sheet||entry.directory.lookup({name,spec:size})?.sheet||name
     const key=old?'registered:'+old.id:JSON.stringify([entry.nameKey(savedName).replace(/白$/,''),entry.specKey(size)])
     if(!ctx.field&&group.length>40){fail('種類の名前は40文字までです');continue}
     if(!plan.has(key))plan.set(key,{old,name:savedName,cat:group,size:old?.spec||size,prior:old?.qty||0,delta:0})
@@ -346,6 +228,7 @@ function review(){
    }finally{if(w)await w.terminate();if(worker===w)worker=null;blobs.forEach(s=>URL.revokeObjectURL(s))}
  }
  function reset(){
+   $('orderPaste').value='';paste.open=false
    ticket++;controller?.abort();controller=null;delete photo.dataset.locked;if(worker){worker.terminate();worker=null}
    confirmedKey='';photoKey='';sheet.replaceChildren();fileURL.removeAttribute('src');fileURL.hidden=true;fileURL.classList.remove('big')
    $('orderDraft').hidden=false;$('orderFinal').hidden=true;$('dupBox').hidden=true;$('duplicate').checked=false
@@ -369,7 +252,7 @@ function review(){
      fileURL.src=canvas.toDataURL('image/jpeg',.9);fileURL.hidden=false
      const words=await Promise.race([ocr(canvas,id),new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error('timeout')),85000)})])
      if(ticket!==id)return
-     const rows=words
+     const rows=words.map(fillOrder)
      if(!rows.length)throw Error('empty')
      for(const row of rows)addLine({...row,unsure:true})
      const empty=rows.filter(r=>!r.name||!r.size||!r.n).length
@@ -392,7 +275,7 @@ function review(){
    if($('reviewOrder').disabled||!changes.length||confirmedKey!==JSON.stringify(changes)){back();return}
    if(changes.length>80){cue('error');err.textContent='一度に反映できるのは80品目までです。';return}
    const finishSound=ctx.beginCue?.()??(()=>{})
-   const rows=changes.map(x=>({name:x.name,spec:x.size,qty:x.delta,id:x.old?.id??null}))
+   const rows=changes.map(x=>({name:x.name,spec:x.size,sheet:x.cat,qty:x.delta,id:x.old?.id??null}))
    const buttons=[$('applyOrder'),$('orderBack'),$('photoClose')]
    buttons.forEach(b=>b.disabled=true);photo.dataset.saving='yes';err.textContent=''
    try{
@@ -423,19 +306,4 @@ function review(){
  sheet.oninput=()=>{err.textContent='';planOrder()}
  sheet.onchange=$('duplicate').onchange=e=>{planOrder();if(e.target.type==='checkbox')cue('select')}
  $('reviewOrder').onclick=()=>{err.textContent='';review()};$('orderBack').onclick=()=>{back();cue('back')};$('applyOrder').onclick=acceptOrder
- let readingLabel=false
- function cancelLabel(){
-   if(!readingLabel)return
-   readingLabel=false;ticket++;controller?.abort();controller=null
-   worker?.terminate();worker=null
- }
- return {cancel:cancelLabel,async read(image){
-   if(photo.open)throw Error('busy')
-   cancelLabel();readingLabel=true
-   controller=new AbortController()
-   const id=++ticket
-   let timer
-   try{return await Promise.race([ocr(image,id,true),new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error('timeout')),60000)})])}
-   finally{clearTimeout(timer);if(id===ticket)cancelLabel()}
- }}
 }
