@@ -7,7 +7,7 @@
 <meta name="theme-color" content="#1d5fa8">
 <link rel="apple-touch-icon" href="./app-192.png?c=1">
 <link rel="manifest" href="./home.webmanifest">
-<script src="./home.js?c=6"></script>
+<script src="./home.js?c=7"></script>
 <style>
 /* VOICE 倉庫の棚の前で、片手で数を直す道具。静かで大きく、押し間違えにくい
    IDEA  倉庫の棚札（品名の札に、規格ごとの数が並ぶ）
@@ -173,6 +173,7 @@ body.pending{padding-bottom:calc(220px + env(safe-area-inset-bottom))}
     <h3 id="formTitle">新しい資材を足す</h3>
     <label for="fSheet">種類</label>
     <select id="fSheet"></select>
+    <label for="fSheetNew" class="tabName">タブ名</label>
     <input id="fSheetNew" placeholder="種類名（新規登録で空欄なら品名と同じ）" hidden>
     <label for="fName">品名</label>
     <input id="fName" list="names" placeholder="例：エルボ（白）" required>
@@ -194,9 +195,20 @@ body.pending{padding-bottom:calc(220px + env(safe-area-inset-bottom))}
 </div>
 <div class="sheet" id="sortSheet" aria-hidden="true">
   <div class="panel" id="sortPanel" role="dialog" aria-labelledby="sortTitle">
-    <h3 id="sortTitle">種類の並びを変える</h3>
-    <div class="note">動かしたい種類を指でつかんで、上下にスライド。終わったら「この順にする」。みんなの画面の並びが変わり、記録に残ります。</div>
-    <div id="sortList"></div>
+    <div class="tabHead"><h3 id="sortTitle">タブ整理</h3><button type="button" id="anotherTab">＋ タブ追加</button></div>
+    <div class="tabModes" role="group" aria-label="タブの操作">
+      <button type="button" id="sortMode" aria-pressed="true">並べ替え</button>
+      <button type="button" id="mergeMode" aria-pressed="false">タブを統合</button>
+    </div>
+    <p class="note" id="sortNote">矢印かドラッグで順番を変えます。保存すると全員に反映されます。</p>
+    <div id="sortList" role="list"></div>
+    <div id="mergeBox" hidden>
+      <label for="tabTarget">残すタブ</label><select id="tabTarget"></select>
+      <p class="mergeCaption">ここにまとめるタブ（複数選択可）</p>
+      <div id="tabSources"></div>
+    </div>
+    <div id="mergeReview" hidden></div>
+    <p class="note" id="tabSummary" role="status"></p>
     <div class="err" id="sErr" role="alert"></div>
     <div class="acts">
       <button type="button" id="sCancel">やめる</button>
@@ -207,12 +219,12 @@ body.pending{padding-bottom:calc(220px + env(safe-area-inset-bottom))}
 
 <script charset="utf-8" src="https://static.worksmobile.net/static/wm/woff/edge/3.7.4/sdk.js"></script>
 <script src="config.js"></script>
-<script src="stock.js?c=6"></script>
-<script src="device.js?c=6"></script>
-<script src="materials.js?c=6"></script>
-<script src="snd.js?c=6"></script>
-<script src="receipt.js?c=6"></script>
-<script src="lessons.js?c=6"></script>
+<script src="stock.js?c=7"></script>
+<script src="device.js?c=7"></script>
+<script src="materials.js?c=7"></script>
+<script src="snd.js?c=7"></script>
+<script src="receipt.js?c=7"></script>
+<script src="lessons.js?c=7"></script>
 <script>
 {
   const $ = id => document.getElementById(id);
@@ -312,13 +324,10 @@ body.pending{padding-bottom:calc(220px + env(safe-area-inset-bottom))}
     animateNext=true;render();window.scrollTo(0,0);
   }
   function chips() {
-    const actual=[...new Set(items.map(x=>x.sheet))];
     displayItems=onlyHave?items:entry.catalog(items);
     const sheets=[...new Set(displayItems.filter(x=>!onlyHave||x.qty>0||pending.has(x.id)||busy.has(x.id)).map(x=>x.sheet))];
     if(sheetFilter&&!sheets.includes(sheetFilter))sheetFilter='';
-    $('chips').innerHTML=['<button class="chip" type="button" data-s="" aria-pressed="'+(sheetFilter==='')+'">全種類</button>']
-      .concat(sheets.map(s=>'<button class="chip" type="button" data-s="'+esc(s)+'" aria-pressed="'+(sheetFilter===s)+'">'+esc(label(s))+'</button>'))
-      .concat(actual.length>1?['<button class="chip sort" type="button" id="sortBtn">⇅ 並べ替え</button>']:[]).join('');
+    tools.drawTabs(sheets)
   }
   function drawStockRow(x) {
     const id=esc(x.id),name=esc(tidy(x.name)+' '+tidy(x.spec)),n=shownQty(x),spec=esc(tidy(x.spec)||'（規格なし）');
@@ -655,6 +664,7 @@ body.pending{padding-bottom:calc(220px + env(safe-area-inset-bottom))}
   let editing = null, delArmed = false;
   function fillSheets(selected) {
     const sheets = [...new Set(items.map(x => x.sheet))];
+    if(selected&&!sheets.includes(selected))sheets.push(selected)
     $('fSheet').innerHTML = sheets.map(s => '<option value="' + esc(s) + '"' + (s === selected ? ' selected' : '') + '>' + esc(label(s)) + '</option>').join('') +
       '<option value="' + NEW + '">＋ 新しい種類…</option>';
     $('fSheetNew').hidden = $('fSheet').value !== NEW;
@@ -665,6 +675,10 @@ body.pending{padding-bottom:calc(220px + env(safe-area-inset-bottom))}
     $('names').innerHTML = [...new Set(items.filter(x => x.sheet === s).map(x => tidy(x.name)))].map(n => '<option value="' + esc(n) + '">').join('');
   }
   function openForm(item) {
+    delete $('form').dataset.tabAction
+    $('fSheetNew').placeholder='種類名（新規登録で空欄なら品名と同じ）'
+    $('fSheetNew').setAttribute('aria-label','新しい種類の名前')
+    $('form').scrollTop=0
     editing = item || null; delArmed = false; $('fOk').hidden=false;
     $('formTitle').textContent = item ? '名前を直す・消す' : '新しい資材を足す';
     $('fOk').textContent = item ? '直す' : '足す';
@@ -676,7 +690,7 @@ body.pending{padding-bottom:calc(220px + env(safe-area-inset-bottom))}
     for(const id of ['fSpec','fQty'])$(id).dispatchEvent(new Event('input'));
     $('fErr').textContent = '';
     hideToast(); $('sheet').classList.add('on'); $('sheet').setAttribute('aria-hidden', 'false'); cue('open');
-    setTimeout(() => (item ? $('fSpec') : $('fName')).focus(), 50);
+    setTimeout(()=>{if($('sheet').classList.contains('on'))(item?$('fSpec'):$('fSheetNew').hidden?$('fName'):$('fSheetNew')).focus()},50);
   }
   function closeForm() { $('sheet').classList.remove('on'); $('sheet').setAttribute('aria-hidden', 'true'); editing = null; }
   function sortItems() { items.sort((a, b) => a.order - b.order); }
@@ -689,6 +703,7 @@ body.pending{padding-bottom:calc(220px + env(safe-area-inset-bottom))}
     if(delArmed || $('fOk').disabled || $('fDel').disabled) return;
     const sheetVal = $('fSheet').value === NEW ? tidy($('fSheetNew').value) : $('fSheet').value;
     const body = { sheet: sheetVal, name: tidy($('fName').value), spec: tidy($('fSpec').value) };
+    if(!editing&&$('form').dataset.tabAction==='tab'&&!body.sheet){cue('error');$('fErr').textContent='タブ名を入力してください。';$('fSheetNew').focus();return}
     if(!body.sheet && !editing && $('fSheet').value===NEW)body.sheet=body.name;
     if (!body.sheet || !body.name) { cue('error'); $('fErr').textContent = ERR.need_name; return; }
     if(!editing&&!/^\d{1,4}$/.test($('fQty').value||'0')){cue('error');$('fErr').textContent='数量は0〜9999の整数で入力してください';return}
@@ -703,6 +718,7 @@ body.pending{padding-bottom:calc(220px + env(safe-area-inset-bottom))}
         toast('直しました（' + body.name + ' ' + body.spec + '）');
       } else {
         const fresh=await checkRecord(null);
+        if($('form').dataset.tabAction==='tab'&&fresh.some(x=>label(x.sheet).normalize('NFKC').toUpperCase()===label(body.sheet).normalize('NFKC').toUpperCase()))throw Error('changed');
         if(fresh.some(x=>x.sheet===body.sheet&&entry.equivalent(body.name,x.name)&&entry.specKey(x.spec)===entry.specKey(body.spec)))throw Error('duplicate');
         const j = await api(Object.assign({ action: 'add', qty: Math.max(0, Math.floor(Number($('fQty').value) || 0)) }, body));
         items.push(j.item); sortItems();
@@ -739,7 +755,10 @@ body.pending{padding-bottom:calc(220px + env(safe-area-inset-bottom))}
   let sortDraft = null, sortFrom = null, sortMoved = '';
   function renderSort(focusIdx) {
     $('sortList').innerHTML = sortDraft.map((s, i) => '<div class="srow' + (s === sortMoved ? ' moved' : '') + '" tabindex="0" role="listitem" aria-label="' + (i + 1) + '番目 ' + esc(label(s)) + '（上下の矢印キーでも動かせます）">' +
-      '<span class="no">' + (i + 1) + '</span><span class="n">' + esc(label(s)) + '</span><span class="grip" aria-hidden="true">≡</span></div>').join('');
+      '<span class="no">' + (i + 1) + '</span><span class="grip" aria-hidden="true">≡</span><span class="n" title="'+esc(tabTitle(s))+'">' + esc(tabTitle(s)) + '</span>'+
+      '<button type="button" data-move="-1" aria-label="'+esc(tabTitle(s))+'を上へ"'+(!i?' disabled':'')+'>↑</button>'+
+      '<button type="button" data-move="1" aria-label="'+esc(tabTitle(s))+'を下へ"'+(i===sortDraft.length-1?' disabled':'')+'>↓</button></div>').join('');
+    updateSort()
     if (focusIdx !== undefined) { const r = $('sortList').children[focusIdx]; if (r) r.focus(); }
   }
   function moveDraft(from, to) {
@@ -769,7 +788,7 @@ body.pending{padding-bottom:calc(220px + env(safe-area-inset-bottom))}
     requestAnimationFrame(dragTick);
   }
   $('sortList').addEventListener('pointerdown', e => {
-    const row = e.target.closest('.srow'); if (!row || drag || (e.pointerType === 'mouse' && e.button !== 0)) return;
+    const row = e.target.closest('.srow'); if (!row || drag || sortSaving || e.target.closest('button') || (e.pointerType==='touch'&&!e.target.closest('.grip')) || (e.pointerType === 'mouse' && e.button !== 0)) return;
     e.preventDefault();
     const rows = [...$('sortList').children], tops = rows.map(r => r.offsetTop);
     drag = { row, rows, tops, i: rows.indexOf(row), to: rows.indexOf(row), startY: e.clientY, y: e.clientY, id: e.pointerId,
@@ -782,47 +801,224 @@ body.pending{padding-bottom:calc(220px + env(safe-area-inset-bottom))}
   $('sortList').addEventListener('pointermove', e => { if (drag && e.pointerId === drag.id) { drag.y = e.clientY; dragMove(); } });
   function dragEnd(e, ok) {
     if (!drag || e.pointerId !== drag.id) return;
-    const d = drag; drag = null;
+    const d = drag; drag = null; if(!sortDraft||sortSaving)return;
     if (ok) moveDraft(d.i, d.to);
     renderSort();
   }
   $('sortList').addEventListener('pointerup', e => dragEnd(e, true));
   $('sortList').addEventListener('pointercancel', e => dragEnd(e, false));
   $('sortList').addEventListener('keydown', e => {
-    const row = e.target.closest('.srow'); if (!row || (e.key !== 'ArrowUp' && e.key !== 'ArrowDown')) return;
+    const row = e.target.closest('.srow'); if (!row || drag || sortSaving || (e.key !== 'ArrowUp' && e.key !== 'ArrowDown')) return;
     e.preventDefault();
     const i = [...$('sortList').children].indexOf(row), j = i + (e.key === 'ArrowUp' ? -1 : 1);
     if (j < 0 || j >= sortDraft.length) return;
     moveDraft(i, j); renderSort(j);
   });
-  function openSort() {
-    sortFrom = [...new Set(items.map(x => x.sheet))]; sortDraft = sortFrom.slice(); sortMoved = '';
-    $('sErr').textContent = ''; renderSort();
-    if(!$('sortSheet').classList.contains('on'))cue('open');
-    hideToast(); $('sortSheet').classList.add('on'); $('sortSheet').setAttribute('aria-hidden', 'false');
+  let sortSaving=false,mode='order',plan=null,unlockAt=0
+  const tabCounts=s=>items.filter(x=>x.sheet===s).length
+  const tabTitle=s=>sortFrom.some(v=>s!==v&&label(s)===label(v))?s:label(s)
+  function displayMode(next){
+    mode=next
+    const order=mode==='order',review=mode==='review'
+    $('sortList').hidden=!order
+    $('mergeBox').hidden=mode!=='merge'
+    $('mergeReview').hidden=!review
+    $('sortMode').setAttribute('aria-pressed',String(order))
+    $('mergeMode').setAttribute('aria-pressed',String(!order))
+    $('sErr').textContent=''
+    $('sortPanel').scrollTop=0
+    $('sortNote').textContent=sortDraft.length<2?'資材を登録したタブが2つ以上あると整理できます。':
+      order?'矢印かドラッグで並べ替えます。保存すると全員に反映されます。':
+      review?'全員のタブが変わります。数量と記録はそのまま残ります。':
+      '残したいタブに、選んだタブの資材をまとめます。0個の資材も含みます。'
+    $('sCancel').textContent=review?'戻る':'やめる'
+    updateSort()
   }
-  function closeSort() { $('sortSheet').classList.remove('on'); $('sortSheet').setAttribute('aria-hidden', 'true'); sortDraft = null; }
-  $('sCancel').addEventListener('click', ()=>{closeSort();cue('back')});
-  $('sortSheet').addEventListener('click', e => { if (e.target === $('sortSheet')) { closeSort(); cue('back'); } });
-  $('sOk').addEventListener('click', async () => {
-    if (sortDraft.join('\n') === sortFrom.join('\n')) { closeSort(); cue('back'); return; }
-    const finishSound=beginCue();
-    busyBtn($('sOk'), true); $('sErr').textContent = '';
-    try {
-      const j = await api({ action: 'reorder', sheets: sortDraft });
-      items.forEach(x => { if (j.orders && j.orders[x.id] !== undefined) x.order = j.orders[x.id]; });
-      sortItems(); closeSort(); render(); finishSound('changed'); toast('種類の並びを変えました');
-    } catch (err) {
-      finishSound('error');
-      if (err.message === 'changed') { $('sErr').textContent = 'だれかが種類を変えたので、読み直しました。もう一度並べてください'; await load(); openSort(); }
-      else $('sErr').textContent = errText(err);
-    } finally { busyBtn($('sOk'), false); }
-  });
-
-  $('chips').addEventListener('click', e => {
-    if (e.target.closest('#sortBtn')) { openSort(); return; }
-    const b = e.target.closest('.chip'); if (b) { if(sheetFilter!==b.dataset.s)cue('select'); sheetFilter = b.dataset.s; chips(); animateNext = true; renderList(); }
-  });
+  const orderChanged=()=>JSON.stringify(sortDraft)!==JSON.stringify(sortFrom)
+  function updateSort(){
+    const order=mode==='order'
+    $('sOk').textContent=order?'この順にする':mode==='merge'?'統合内容を確認':('統合を確定')
+    $('sOk').disabled=sortSaving||sortFrom.length<2||(order?!orderChanged():!plan)
+    $('mergeMode').disabled=sortFrom.length<2||sortSaving
+    $('anotherTab').disabled=sortSaving||orderChanged()||mode==='review'
+    $('tabSummary').textContent=order?(orderChanged()?'順番はまだ保存されていません。':''):
+      plan?plan.rows.length+'件を「'+label(plan.target)+'」にまとめます。':'まとめるタブを選んでください。'
+  }
+  function renderSources(){
+    const target=$('tabTarget').value
+    $('tabSources').innerHTML=sortFrom.filter(s=>s!==target).map(s=>'<label><input type="checkbox" value="'+esc(s)+'"><span>'+esc(tabTitle(s))+'</span><small>'+tabCounts(s)+'件</small></label>').join('')
+    updatePlan()
+  }
+  function updatePlan(){
+    plan=null;$('sErr').textContent=''
+    const sources=[...$('tabSources').querySelectorAll('input:checked')].map(x=>x.value)
+    if(sources.length)try{
+      plan=stockMergePlan(items,$('tabTarget').value,sources,label,entry,60)
+      if(plan.target.length>40)throw Error('too_long')
+    }catch(e){
+      plan=null
+      $('sErr').textContent=e.message==='tab_long'?'重複する品名が長いため、先に品名を短くしてから統合してください。':errText(e)
+    }
+    updateSort()
+  }
+  function previewMerge(){
+    const renamed=plan.rows.filter(x=>x.old!==x.name)
+    $('mergeReview').innerHTML='<div class="mergePath">'+plan.sources.map(s=>esc(tabTitle(s))).join('、')+'<br>↓<br><strong>'+esc(tabTitle(plan.target))+'</strong></div>'+
+      (renamed.length?'<p class="mergeCaption">同じ品名・規格は元のタブ名を付けて区別します。</p>'+
+        renamed.map(x=>'<div class="changeName">'+esc(x.name)+'　'+esc(x.spec)+'　'+esc(x.qty)+'個</div>').join(''):'')+
+      '<details><summary>移動する資材 '+plan.rows.length+'件</summary>'+plan.rows.map(x=>'<div class="changeName">'+esc(x.name)+'　'+esc(x.spec)+'　'+esc(x.qty)+'個</div>').join('')+'</details>'+
+      '<p class="note">元のタブはなくなります。統合後に一括で元に戻すことはできません。</p>'
+    displayMode('review')
+    unlockAt=performance.now()+450
+    cue('confirm')
+  }
+  function openSort(){
+    sortFrom=[...new Set(items.map(x=>x.sheet))];sortDraft=sortFrom.slice();sortMoved='';plan=null
+    $('tabTarget').innerHTML=sortFrom.map(s=>'<option value="'+esc(s)+'">'+esc(tabTitle(s))+'（'+tabCounts(s)+'件）</option>').join('')
+    if(sortFrom.includes(sheetFilter))$('tabTarget').value=sheetFilter
+    $('mergeReview').replaceChildren()
+    renderSort();displayMode('order')
+    hideToast();$('sortSheet').classList.add('on');$('sortSheet').setAttribute('aria-hidden','false')
+    $('sortPanel').setAttribute('aria-modal','true')
+    $('sortPanel').scrollTop=0;$('sortMode').focus({preventScroll:true});cue('open')
+  }
+  function closeSort(){
+    drag=null;plan=null;sortDraft=null
+    $('sortSheet').classList.remove('on');$('sortSheet').setAttribute('aria-hidden','true')
+  }
+  $('sortList').addEventListener('lostpointercapture',e=>dragEnd(e,false))
+  document.addEventListener('click',e=>{
+    if(sortDraft&&!$('sortSheet').contains(e.target)){e.preventDefault();e.stopImmediatePropagation()}
+  },true)
+  document.addEventListener('keydown',e=>{
+    if(!sortDraft)return
+    if(e.key==='Escape'){
+      e.preventDefault()
+      if(!sortSaving&&!drag)$('sCancel').click()
+    }
+    if(e.key!=='Tab')return
+    const choices=[...$('sortPanel').querySelectorAll('button,select,input,summary,[tabindex="0"]')].filter(b=>!b.disabled&&b.getClientRects().length)
+    const i=choices.indexOf(document.activeElement)
+    if(i===-1||i===(e.shiftKey?0:choices.length-1)){
+      e.preventDefault()
+      choices[e.shiftKey?choices.length-1:0]?.focus()
+    }
+  },true)
+  $('sortBtn').onclick=()=>{if(!sortDraft&&view==='list'&&!$('quick').hidden)tools.guard(openSort)}
+  $('anotherTab').onclick=()=>{if(!sortSaving&&!drag&&!orderChanged()){closeSort();tools.tabDraft('')}}
+  $('sortMode').onclick=()=>{if(!sortSaving&&mode!=='order'){plan=null;displayMode('order');cue('select')}}
+  $('mergeMode').onclick=()=>{
+    if(sortSaving||drag||mode!=='order')return
+    if(orderChanged()){$('sErr').textContent='先に「この順にする」で並びを保存するか、やめるを押してください。';cue('error');return}
+    displayMode('merge');renderSources();cue('select')
+  }
+  $('tabTarget').onchange=()=>{renderSources();cue('select')}
+  $('tabSources').onchange=()=>{updatePlan();cue('select')}
+  $('sCancel').onclick=()=>{if(!sortSaving){if(mode==='review')displayMode('merge');else closeSort();cue('back')}}
+  $('sortSheet').onclick=e=>{if(!sortSaving&&e.target===$('sortSheet')){closeSort();cue('back')}}
+  $('sortList').onclick=e=>{
+    const b=e.target.closest('[data-move]')
+    if(!b||b.disabled||drag||sortSaving||!sortDraft)return
+    const idx=[...$('sortList').children].indexOf(b.closest('.srow'))
+    const next=idx+Number(b.dataset.move)
+    moveDraft(idx,next);renderSort(next)
+  }
+  function lockSort(lock){
+    sortSaving=lock
+    for(const el of $('sortPanel').querySelectorAll('button,input,select')){
+      if(lock){el.dataset.previous=String(el.disabled);el.disabled=true}
+      else{el.disabled=el.dataset.previous==='true';delete el.dataset.previous}
+    }
+    $('sortPanel').setAttribute('aria-busy',String(lock))
+  }
+    async function readTabStock(){
+    return uniqueRows((await api({action:'list'})).items).sort((a,b)=>a.order-b.order)
+  }
+  function checkTabs(list){
+    const existing=[...new Set(list.map(x=>x.sheet))]
+    if(JSON.stringify(existing)!==JSON.stringify(sortFrom))throw Error('changed')
+  }
+  async function saveOrder(sheets){
+    checkTabs(await readTabStock())
+    await api({action:'reorder',sheets})
+    items=await readTabStock()
+    if(JSON.stringify([...new Set(items.map(x=>x.sheet))])!==JSON.stringify(sheets))throw Error('changed')
+  }
+  // 既存の倉庫では一度に1品だけ移せる。応答が不明なら、再送せず保存先と照合する。
+  async function saveMerge(p){
+    const rows=p.rows
+    const matches=(y,x)=>y&&y.sheet===p.target&&tidy(y.name)===tidy(x.name)&&tidy(y.spec)===tidy(x.spec)
+    let started=false
+    try{
+      const before=await readTabStock()
+      checkTabs(before)
+      const align=list=>list.filter(x=>x.sheet===p.target||p.sources.includes(x.sheet))
+      const preview=align(items)
+      if(align(before).length!==preview.length||preview.some(x=>!sameStock(x,before.find(y=>y.id===x.id))))throw Error('changed')
+      let count=0
+      for(const x of rows){
+        $('tabSummary').textContent='移動済み '+count+' / '+rows.length+'件。画面を閉じずにお待ちください。'
+        if(count)await checkRecord(items.find(y=>y.id===x.id))
+        started=true
+        const reply=await api({action:'edit',id:x.id,sheet:p.target,name:x.name,spec:x.spec})
+        if(reply.item?.id!==x.id||!matches(reply.item,x))throw Error('uncertain')
+        count++
+      }
+      items=await readTabStock()
+      if(rows.some(x=>!matches(items.find(y=>y.id===x.id),x))||items.some(x=>p.sources.includes(x.sheet)))throw Error('changed')
+    }catch(e){
+      if(!started)throw e
+      try{
+        items=await readTabStock()
+        const n=rows.filter(x=>matches(items.find(y=>y.id===x.id),x)).length
+        if(n===rows.length&&!items.some(x=>p.sources.includes(x.sheet)))return
+        e.report=rows.length+'件中、'+n+'件の移動を確認しました。残ったタブの資材を確認してから、もう一度統合してください。'
+      }catch{
+        e.report='通信が途切れ、どこまで移動したか確認できません。画面を開き直し、移動元と移動先のタブを確認してください。'
+      }
+      throw e
+    }
+  }
+  $('sOk').onclick=async()=>{
+    if(sortSaving||drag||!sortDraft||$('sOk').disabled)return
+    if(mode==='merge'){if(plan)previewMerge();return}
+    if(mode==='review'&&(!plan||performance.now()<unlockAt))return
+    const finishSound=beginCue()
+    const selected=plan,ordering=mode==='order'
+    lockSort(true);$('sErr').textContent='';$('sOk').textContent='保存中…'
+    try{
+      if(ordering)await saveOrder([...sortDraft])
+      else await saveMerge(selected)
+      if(!ordering){
+        sheetFilter=selected.target;$('q').value=''
+        if(!items.some(x=>x.sheet===sheetFilter&&x.qty>0))allMode(true)
+      }
+      sortItems();closeSort();render();finishSound('changed')
+      toast(ordering?'タブの順番を変更しました':selected.rows.length+'件を「'+label(selected.target)+'」に統合しました')
+    }catch(e){
+      finishSound('error')
+      closeSort();render()
+      const message=e.report||errText(e)
+      toast(message,null,true)
+      await load()
+      if(e.report)showTabReport(message)
+    }finally{lockSort(false)}
+  }
+  function showTabReport(message){
+    const d=document.createElement('dialog')
+    d.className='stockDialog'
+    d.innerHTML='<div class="top"><h3>タブ整理の結果</h3></div><p></p><button type="button" class="wide primary">閉じる</button>'
+    d.querySelector('p').textContent=message
+    d.querySelector('button').onclick=()=>{cue('back');d.close()}
+    d.onclose=()=>d.remove()
+    document.body.append(d);d.showModal()
+  }
+  $('chips').addEventListener('click',e=>{
+    const b=e.target.closest('.chip[data-s]')
+    if(!b||sortDraft||!ready)return
+    if(sheetFilter!==b.dataset.s)cue('select')
+    sheetFilter=b.dataset.s;chips();animateNext=true;renderList()
+  })
   $('q').addEventListener('input', () => view === 'list' && renderList());
   $('have').addEventListener('click',toggleAll);
   $('undo').addEventListener('click', () => { if($('undo').hidden||!$('toast').classList.contains('on'))return; const u=lastUndo; hideToast(); if(u)u(); });

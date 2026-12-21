@@ -118,7 +118,114 @@ function mountStockTools(ctx){
    if(x)guard(()=>b.dataset.q?adjust(x,x.qty? -1:1):b.dataset.bin?remove(x):draft(x))
  })
  $('new').onclick=()=>guard(()=>draft())
+ // タブは保存された資材の種類から作る。未登録の定番にも直接追加できる。
+ const tabBar=document.createElement('div')
+ tabBar.id='tabBar'
+ const rail=$('chips')
+ rail.before(tabBar)
+ tabBar.append(rail)
+ tabBar.insertAdjacentHTML('beforeend','<button id="sortBtn" type="button" aria-haspopup="dialog"><svg aria-hidden="true" width="17" height="17" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 17V3L1 7M5 3l4 4m6-4v14l-4-4m4 4 4-4"/></svg>タブ整理</button>')
+ const tabKey=s=>norm(ctx.label(s))
+ function tabDraft(sheet){
+   if(ctx.view()!=='list'||$('quick').hidden)return
+   guard(()=>{
+     const create=!sheet
+     if(!create&&sheet!==ctx.sheet())return
+     draft()
+     const select=$('fSheet')
+     $('form').dataset.tabAction=create?'tab':'item'
+     select.value=create?ctx.newType():sheet
+     select.dispatchEvent(new Event('change'))
+     $('formTitle').textContent=create?'新しいタブを追加':'「'+ctx.label(sheet)+'」に項目追加'
+     $('fSheetNew').placeholder='例：銅管継手'
+     $('fSheetNew').setAttribute('aria-label','新しいタブ名')
+     $('fNote').textContent=create?'最初の資材と一緒にタブを作ります。今ある数は0個でも大丈夫です。':'このタブに資材を追加します。今ある数は0個でも大丈夫です。'
+     $('fOk').textContent=create?'タブを作成':'追加する'
+     $(create?'fSheetNew':'fName').focus()
+   })
+ }
+ function drawTabs(sheets){
+   const key=ctx.sheet(),old=rail.querySelector('[aria-pressed="true"]')?.dataset.s
+   const keep=rail.scrollLeft, focused=rail.contains(document.activeElement)
+   const add='<button type="button" class="tabAction" id="tabAdd">＋ タブ追加</button>'
+   const chip=s=>'<button class="chip" type="button" data-s="'+esc(s)+'" aria-pressed="'+(key===s)+'">'+esc(s?ctx.label(s):'全種類')+'</button>'
+   rail.innerHTML=chip('')+(key?'':add)+sheets.map(s=>chip(s)+(s===key?'<button type="button" class="tabAction" id="itemAdd" aria-label="'+esc(ctx.label(s))+'に項目追加">＋ 項目追加</button>':'')).join('')+(key?add:'')
+   $('tabAdd').onclick=()=>tabDraft('')
+   if(key)$('itemAdd').onclick=()=>tabDraft(key)
+   const active=rail.querySelector('[aria-pressed="true"]')
+   if(focused)active.focus({preventScroll:true})
+   rail.scrollLeft=keep
+   const reveal=()=>{
+     if(!rail.contains(active))return
+     if(!key){if(key!==old)rail.scrollLeft=0;return}
+     const right=$('itemAdd').getBoundingClientRect().right-rail.getBoundingClientRect().left
+     if(right>rail.clientWidth||active.offsetLeft<rail.scrollLeft)rail.scrollLeft=Math.max(0,active.offsetLeft-2)
+   }
+   if($('quick').hidden)requestAnimationFrame(reveal)
+   else if(key!==old||key&&active.offsetLeft<keep)reveal()
+ }
+ function tabValidation(body,editing){
+   if(editing)return ''
+   const mode=$('form').dataset.tabAction
+   if(mode==='item'&&body.sheet!==ctx.sheet())return 'タブを選び直してください。'
+   if(mode==='tab'){
+     const raw=tidy($('fSheetNew').value)
+     if(!raw)return 'タブ名を入力してください。'
+     if(!tabKey(raw)||tabKey(raw)==='全種類'||norm(raw)==='__NEW__')return '別のタブ名を入力してください。'
+     if(ctx.items().some(x=>tabKey(x.sheet)===tabKey(raw)))return '同じタブがあります。既存のタブから項目を追加してください。'
+   }
+   if(!field&&(body.sheet.length>40||body.name.length>60||body.spec.length>60))return 'タブ名は40文字、品名と規格は60文字までです。'
+   if(field&&[body.sheet,body.name,body.spec].some(x=>x.length>100))return '各項目は100文字までです。'
+   return ''
+ }
+ style.textContent+=`
+ #tabBar{display:flex;align-items:center;gap:6px;margin:8px 12px 3px}
+ #quick[hidden]+#tabBar,body.choosing #tabBar,#tabBar:has(#chips:empty){display:none}
+ #tabBar #chips{position:relative;flex:1;padding:2px 0;gap:5px;align-items:center;overscroll-behavior-inline:contain}
+ #tabBar .chip,.tabAction,#sortBtn,#anotherTab,.tabModes button,.srow button{cursor:pointer;min-height:42px;touch-action:manipulation;font:inherit;font-size:14px}
+ #tabBar .chip{max-width:95%;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;padding:7px 12px}
+ #tabBar .chip[data-s]:not([data-s=""])[aria-pressed=true]{max-width:calc(100% - 104px);border-radius:14px 0 0 14px;font-weight:700}
+ .tabAction,#sortBtn,#anotherTab,.tabModes button,.srow button{flex:none;border:1px solid #bdd4e9;background:#fff;color:#125399;border-radius:10px;font-weight:700;padding:5px 10px}
+ #itemAdd{margin-left:-5px;border-color:var(--blue);border-radius:0 14px 14px 0;background:#e9f3ff;color:#104f8e}
+ #tabAdd{border-style:dashed;border-color:#80a8ce;background:#f4f9ff}
+ #sortBtn{display:flex;align-items:center;gap:4px;background:transparent;border-color:transparent;padding:4px;box-shadow:-5px 0 7px -6px #5a7fa9;border-radius:0}
+ #tabBar button:active,.srow button:active{background:#daecfd;color:#0e447a}
+ #form[data-tab-action] #fSheet,#form[data-tab-action] label[for=fSheet]{display:none}
+ #form .tabName{display:none}
+ #form[data-tab-action=tab] .tabName{display:block}
+ #formTitle{overflow-wrap:anywhere}
+ .tabHead{display:flex;align-items:center;justify-content:space-between;gap:6px;margin-bottom:12px}
+ .tabHead h3{margin:0}
+ .tabModes{display:flex;border-radius:12px;padding:4px;background:#ebf1f8;gap:4px}
+ .tabModes button{flex:1;border:none;background:transparent}
+ .tabModes button[aria-pressed=true]{background:var(--blue);color:white}
+ #sortPanel{overscroll-behavior:contain}
+ #sortPanel .note{font-size:14px;line-height:1.55;margin:10px 0;overflow-wrap:anywhere}
+ #sortPanel button:disabled{opacity:.4;cursor:default}
+ #sortPanel .srow{gap:6px;height:55px;padding-right:5px;touch-action:pan-y;cursor:default}
+ #sortPanel .srow .grip{display:grid;place-items:center;font-size:24px;width:40px;height:52px;padding:0;touch-action:none;cursor:grab}
+ #sortPanel .srow .n{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:bold;font-size:15px}
+ #sortPanel .srow button{min-width:42px;padding:0;line-height:1;font-size:21px}
+ #sortPanel .srow .no{width:auto}
+ #sortPanel .acts{position:sticky;bottom:0;background:white;padding:10px 0 3px;margin:0;z-index:4}
+ #sortPanel .acts button{padding-inline:5px;font-size:15px}
+ #sortPanel .acts #sOk{flex:1.6}
+ #sortList{margin:10px 0}
+ #mergeBox label,.mergeCaption{font-size:15px;font-weight:700;color:#143b61;margin:14px 0 6px}
+ #tabSources label{display:flex;align-items:center;gap:10px;font-size:15px;border:1px solid #cfdfec;padding:12px 10px;border-radius:12px;margin:7px 0;cursor:pointer}
+ #tabSources input{width:22px;height:22px;flex:none;accent-color:var(--blue);margin:0;padding:0}
+ #tabSources label:has(:checked){background:#eaf5ff;border-color:var(--blue)}
+ #tabSources span{flex:1;overflow-wrap:anywhere}
+ #tabSources small{flex:none;color:#466281}
+ #tabSummary:empty,#sErr:empty{display:none}
+ .mergePath{background:#edf5ff;color:#1a568e;line-height:1.65;border-radius:14px;text-align:center;padding:14px 8px;overflow-wrap:anywhere}
+ .mergePath strong{font-size:20px}
+ .changeName{padding:8px 0;font-size:14px;border-bottom:1px solid var(--line);overflow-wrap:anywhere}
+ #mergeReview summary{padding:14px 0;color:var(--blue);font-weight:700;cursor:pointer}
+ @media(max-width:359px){#sortBtn svg{display:none}#sortPanel .srow{gap:4px;padding-left:5px}#tabBar{margin-inline:9px}}
+`
  const valid=(body,editing)=>{
+   const issueTab=tabValidation(body,editing);if(issueTab){$('fErr').textContent=issueTab;return false}
    if([body.sheet,body.name,body.spec].some(s=>/^[=+@-]/.test(s.trim()))){$('fErr').textContent='種類・品名・規格の先頭の記号を確認してください。';return false}
    const issue=ctx.items().some(x=>x.id!==editing?.id&&norm(x.sheet)===norm(body.sheet)&&entry.nameKey(x.name)===entry.nameKey(body.name)&&entry.specKey(x.spec)===entry.specKey(body.spec))
    if(issue)$('fErr').textContent='このサイズは登録済みです。一覧の数字を押して補充できます。'
@@ -875,6 +982,7 @@ function heading(x){return itemIcon(x)+esc(x.name)+'<button type="button" class=
   <button id="supportDone" class="wide primary" hidden>閉じる</button>`)
  const support=$('support'),question=$('questionBody')
  const answers=[
+  [/タブ|種類.*(追加|まとめ|移動|順|統合)/,'資材のタブを選び「＋ 項目追加」でその種類に登録できます。「＋ タブ追加」は最初の資材も一緒に登録します。「タブ整理」では矢印か≡で並べ替え、統合は残すタブとまとめるタブを選んで確認します。全員に反映されます。'],
   [/マイク.*(毎回|許可|承認)|毎回.*(マイク|音声)/,'「音声入力」の「毎回マイクの許可が出るとき」を開いてください。許可の期間はブラウザ側で決まります。毎回聞かれる場合、キーボードのマイクを使う設定も選べます。'],
   [/^(?!.*注文).*(現物|資材を撮影|継手.*撮|写真.*(品名|資材)|資材.*写真|ラベル|形から)/,'「資材を撮影」で、無地の背景に1つ置いて真上から撮ります。形の候補か、ラベルを読んで品名を選びます。サイズ・個数・持ち出しか補充かを確認して確定します。'],
 
@@ -1145,6 +1253,35 @@ function heading(x){return itemIcon(x)+esc(x.name)+'<button type="button" class=
    d.oncancel=e=>{if(saving||d.dataset.saving)e.preventDefault();else cue('back')}
    d.querySelectorAll('.close,.cancel').forEach(b=>b.onclick=()=>{if(!saving&&!d.dataset.saving){if(d===v)stopVoice();d.close();cue('back')}})
  }
- return {valid,heading,opened:()=>dialogs.some(d=>d.open),close:()=>{stopVoice();dialogs.forEach(d=>d.close())},
+ return {valid,heading,guard,tabDraft,drawTabs,opened:()=>dialogs.some(d=>d.open),close:()=>{stopVoice();dialogs.forEach(d=>d.close())},
    access(ok,list){$('quick').hidden=!(ok&&list);$('infoOpen').hidden=!ok;$('have').hidden=!(ok&&list);home?.access(ok,list);sound?.(ok);if(ok&&list)resumeVoice()}}
+}
+
+// 既存の資材番号と数量を保ち、同名・同規格の場合だけ移動元の表示名を付ける。
+function stockMergePlan(list,target,sources,label,entry,limit){
+  const sheets=new Set(list.map(x=>x.sheet)),moving=new Set(sources)
+  if(!target||!sheets.has(target)||moving.has(target)||!moving.size||moving.size!==sources.length||
+      sources.some(s=>!sheets.has(s))||new Set(list.map(x=>x.id)).size!==list.length)throw Error('changed')
+  const key=(name,spec)=>JSON.stringify([entry.nameKey(name).replace(/白$/,''),entry.specKey(spec)])
+  const used=new Set(list.filter(x=>x.sheet===target).map(x=>key(x.name,x.spec)))
+  const result=[]
+  for(const x of list){
+    if(!moving.has(x.sheet))continue
+    if(!x.id||!x.name||[target,x.name,String(x.spec??'')].some(v=>/^[=+@-]/.test(String(v).trim())))throw Error('need_name')
+    let name=x.name
+    if(used.has(key(name,x.spec))){
+      const source=label(x.sheet)
+      for(let seq=1;;seq++){
+        const suffix='（'+source+(seq>1?'・'+seq:'')+'）'
+        name=x.name+suffix
+        if(name.length>limit)throw Error('tab_long')
+        if(!used.has(key(name,x.spec)))break
+      }
+    }
+    if(name.length>limit||String(x.spec??'').length>limit)throw Error('too_long')
+    used.add(key(name,x.spec))
+    result.push({id:x.id,source:x.sheet,old:x.name,name,spec:x.spec,qty:x.qty})
+  }
+  if(!result.length)throw Error('changed')
+  return {target,sources:[...sources],rows:result}
 }
