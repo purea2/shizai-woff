@@ -7,7 +7,7 @@
 <meta name="theme-color" content="#1d5fa8">
 <link rel="apple-touch-icon" href="./app-192.png?c=1">
 <link rel="manifest" href="./home.webmanifest">
-<script src="./home.js?c=8"></script>
+<script src="./home.js?c=9"></script>
 <style>
 /* VOICE 倉庫の棚の前で、片手で数を直す道具。静かで大きく、押し間違えにくい
    IDEA  倉庫の棚札（品名の札に、規格ごとの数が並ぶ）
@@ -225,9 +225,28 @@ body #quick #camera,body #quick #openSearch{grid-column:auto;background:#eef5ff;
 body #quick #talk{background:#007464}
 body #quick #openSearch[aria-pressed=true]{color:white;background:#155eaa}
 #syncState:not(:empty){position:fixed;z-index:8;bottom:calc(72px + env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);color:white;background:#163a5b;padding:4px 12px;border-radius:20px;font-size:13px;pointer-events:none}
-#stockSearch{margin:8px 12px;display:flex;gap:5px}
-#stockSearch input,#orderPaste{flex:1;border:1px solid #a8c6e3;font-size:16px;border-radius:11px;background:#fff;padding:11px}
-#stockSearch button,#nextRows,#createItem,#referenceBooks a,#inspectSpec button,#infoMenu #new,#infoMenu #sortBtn{font:inherit;font-weight:600;min-height:44px;border-radius:12px;background:#edf5ff;border:none;padding:9px 12px;color:#115698;display:block}
+body.finding>header,body.finding .tabs,body.finding #quick,body.finding #homeRetry,body.finding #homeBar{display:none!important}
+#stockSearch{position:sticky;top:0;z-index:6;display:flex;align-items:center;gap:6px;padding:calc(9px + env(safe-area-inset-top)) 11px 9px 5px;background:#fff;border-bottom:1px solid var(--line)}
+#stockSearch #closeSearch{display:grid;place-items:center;flex:none;width:44px;height:44px;border:0;background:none;color:#185b9a}
+#closeSearch svg{width:26px;height:26px}
+.searchIn{position:relative;flex:1;min-width:0}
+#stockSearch input{width:100%;height:50px;margin:0;padding:0 46px 0 15px;border:2px solid #9fc1e2;border-radius:15px;background:#fff;font-size:18px;color:#133757;-webkit-appearance:none;appearance:none}
+#stockSearch input::-webkit-search-cancel-button{display:none}
+#stockSearch #clearSearch{position:absolute;right:3px;top:3px;display:grid;place-items:center;width:44px;height:44px;border:0;background:none;color:#5a7690}
+#stockSearch #clearSearch[hidden]{display:none}
+#clearSearch svg{width:20px;height:20px}
+.findTiles{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px;padding:9px 2px}
+.findTiles button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;min-height:92px;padding:9px 4px;border:1px solid #d5e3ef;border-radius:16px;background:#fff;color:#133757;font:inherit;font-size:15px;font-weight:700;line-height:1.3;overflow-wrap:anywhere;touch-action:manipulation}
+.findTiles svg{width:34px;height:34px;flex:none}
+.findTiles small{display:block;font-size:12px;font-weight:600;color:#4c6c86}
+.findTiles button:active,.findSizes button:active{background:#e4f0ff}
+.findSizes{display:flex;flex-wrap:wrap;gap:8px;padding:9px 2px 10px}
+.findSizes button{min-width:72px;min-height:50px;padding:5px 12px;border:1px solid #cddcea;border-radius:14px;background:#fff;color:#133757;font:inherit;font-size:17px;font-weight:750;touch-action:manipulation}
+.findSizes button[aria-pressed=true]{background:#155eaa;border-color:#155eaa;color:#fff}
+.findFold{width:100%;min-height:50px;margin:10px 0;border:0;border-radius:14px;background:#e8eff6;color:#3d5f7d;font:inherit;font-weight:700}
+.findNone{margin:44px 0 18px;text-align:center;font-size:23px;font-weight:800;color:#133757}
+body.finding #createItem{min-height:62px;border-radius:17px;background:#125daa;color:#fff;font-size:18px;font-weight:800;overflow-wrap:anywhere}
+#nextRows,#createItem,#referenceBooks a,#inspectSpec button,#infoMenu #new,#infoMenu #sortBtn{font:inherit;font-weight:600;min-height:44px;border-radius:12px;background:#edf5ff;border:none;padding:9px 12px;color:#115698;display:block}
 #referenceBooks a,#referenceBooks button,#infoMenu #new,#infoMenu #sortBtn,#nextRows,#createItem,#inspectSpec .wide{margin:8px 0;width:100%;text-decoration:none;max-width:none}
 #infoMenu #me{margin-top:14px;text-align:center;color:#224b6f}
 #referenceBooks summary,#pasteBox summary{padding:10px 3px;font-weight:650;color:#145892}
@@ -236,7 +255,7 @@ body #quick #openSearch[aria-pressed=true]{color:white;background:#155eaa}
 #sortPanel #mergeMode{width:100%;min-height:46px;line-height:1.5;font:inherit;color:#164e88;background:#ebf4ff;border:1px solid #c9ddef;border-radius:12px;margin-top:10px}
 #sortPanel #mergeMode[aria-pressed=true]{display:none}
 #orderPaste{width:100%;min-height:105px;resize:vertical}
-#toast{bottom:calc(76px + env(safe-area-inset-bottom));pointer-events:none}
+#toast{bottom:calc(76px + env(safe-area-inset-bottom));pointer-events:none}#toast.on #undo{pointer-events:auto}
 @media(max-width:360px){body.stockReady main .tag .row{grid-template-columns:minmax(0,1fr) 44px 58px 44px;gap:3px;padding-inline:8px}body #quick button{font-size:14px;gap:3px}body #quick svg{width:17px;height:17px}body.stockReady .tabs button{font-size:13px}}
 @media(min-width:720px){body.stockReady,#quick:not([hidden]){max-width:720px;margin-inline:auto}}
 body.stockReady .tabs #lessons{color:#125ca1;background:white;border:0;border-bottom:3px solid transparent;border-radius:0;padding-inline:1px;font-size:14px}
@@ -245,7 +264,6 @@ body.stockReady #quick #openSearch[aria-pressed=true] svg{color:white;stroke:whi
 body.stockReady #chips .rail .chip{max-width:89%}
 body.stockReady .titleRow h1{display:flex;align-items:center;gap:8px}
 #infoMenu #memberOpen{width:100%;min-height:44px}
-#stockSearch input{font-size:16px}
 #main .tag .row:has(.ed small) .ed small{font-weight:500}
 #main .tag .row .ed small{line-height:1.45}
 #main .ed .spec{overflow-wrap:anywhere}
@@ -341,9 +359,9 @@ body.stockReady .titleRow h1{display:flex;align-items:center;gap:8px}
 <script src="config.js"></script>
 <script src="stock.js?c=25"></script>
 <script src="device.js?c=8"></script>
-<script src="materials.js?c=24"></script>
+<script src="materials.js?c=25"></script>
 <script src="snd.js?c=8"></script>
-<script src="receipt.js?c=25"></script>
+<script src="receipt.js?c=26"></script>
 <script src="lessons.js?c=1222"></script>
 <script>
 {
@@ -393,7 +411,7 @@ body.stockReady .titleRow h1{display:flex;align-items:center;gap:8px}
         if(['uncertain','changed','no_item'].includes(e.message)){setTimeout(()=>{tools.close();render();toast(errText(e),null,true);refreshLater()},50)}
         throw e;
       }
-      locate(result.ok[0].x);render();toast(what(x)+'　残り '+result.ok[0].x.qty+directory.unit(x));
+      locate(result.ok[0].x);render();toast(what(x)+'　残り '+result.ok[0].x.qty+directory.unit(x),()=>undoSent(result.ok));
     },
     search(x){locate(x);render()
     },
@@ -434,9 +452,11 @@ body.stockReady .titleRow h1{display:flex;align-items:center;gap:8px}
   searchBox.id='stockSearch'
   searchBox.hidden=true
   $('tabBar').before(searchBox)
-  $('q').placeholder='品名・品番・規格で検索'
-  searchBox.append($('q'))
-  searchBox.insertAdjacentHTML('beforeend','<button id="closeSearch" type="button">閉じる</button>')
+  $('q').placeholder='エルボ25'
+  $('q').setAttribute('aria-label','品名・品番・サイズで探す')
+  $('q').enterKeyHint='search'
+  searchBox.innerHTML='<button id="closeSearch" type="button" aria-label="もどる"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button><div class="searchIn"><button id="clearSearch" type="button" aria-label="消す" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>'
+  searchBox.querySelector('.searchIn').prepend($('q'))
   if($('lessons'))document.querySelector('.tabs').append($('lessons'))
   menu.querySelector('.top h3').textContent='案内と管理'
   $('infoOpen').setAttribute('aria-label','案内と管理')
@@ -469,7 +489,7 @@ body.stockReady .titleRow h1{display:flex;align-items:center;gap:8px}
   const origAccess=tools.access
   tools.access=(ok,list)=>{
     origAccess(ok,list)
-    if(!ok||!list){searchBox.hidden=true;nav.replaceChildren();$('tabBar').hidden=true}
+    if(!ok||!list){searchBox.hidden=true;document.body.classList.remove('finding');nav.replaceChildren();$('tabBar').hidden=true}
     $('new').hidden=$('sortBtn').hidden=!ok
     document.body.classList.toggle('stockReady',!!ok)
   }
@@ -574,10 +594,50 @@ body.stockReady .titleRow h1{display:flex;align-items:center;gap:8px}
     const id=esc(x.id),title=esc(what(x)),n=x.qty,unit=esc(x.unit),spec=esc(tidy(x.spec)||'規格なし')
     const meta=[x.cat?.part||x.cat?.model,x.j?.alt||x.cat?.alternative].filter(Boolean).map(esc).join(' ・ ')
     return '<div class="row'+(n?'':' zero')+'"><button class="ed" type="button" data-detail="'+id+'" aria-label="'+title+'の詳細">'+
-      (detail?'<small>'+esc(x.section!==x.sheet?label(x.sheet):x.section)+' ／ '+esc(x.name)+'</small>':'')+'<span class="spec">'+spec+'</span>'+(meta?'<small>'+meta+'</small>':'')+'</button>'+
+      (detail?'<small>'+(detail==='name'?'':esc(x.section!==x.sheet?label(x.sheet):x.section)+' ／ ')+esc(x.name)+'</small>':'')+'<span class="spec">'+spec+'</span>'+(meta?'<small>'+meta+'</small>':'')+'</button>'+
       '<button type="button" class="b m" data-id="'+id+'" data-d="-1" aria-label="'+title+'を1つ減らす"'+(n?'':' disabled')+'>−</button>'+
       '<button type="button" class="qty'+(n?'':' z')+'" data-q="'+id+'" aria-label="'+title+' '+n+unit+'、まとめて増減"><span class="n"'+(n>=1000?' data-wide':'')+'>'+n+'</span><small>'+unit+'</small></button>'+
       '<button type="button" class="b p" data-id="'+id+'" data-d="1" aria-label="'+title+'を1つ増やす"'+(n>=9999?' disabled':'')+'>＋</button></div>'
+  }
+  // ---- 検索：品名の絵 → サイズ。文字でも探せる ----
+  let found='',foundSize='',seeZero=false,allTiles=false,scrollBack=0
+  const seen=new Set(),nameOf=x=>JSON.stringify([x.sheet,x.name]),sizeOf=x=>tidy(x.spec)||'規格なし'
+  function groupsOf(rows){
+    const map=new Map()
+    for(const x of rows){const k=nameOf(x);if(!map.has(k))map.set(k,[]);map.get(k).push(x)}
+    return map
+  }
+  function resetFind(){found=foundSize='';seeZero=allTiles=false;seen.clear()}
+  function tilesHTML(){
+    const today=directory.day(Date.now()),ranks=directory.usage(directoryRows,events,today)
+    const use=x=>ranks.get(JSON.stringify([x.section,...x.tree]))||0
+    const groups=[...groupsOf(directoryRows.filter(x=>x.qty>0))].sort((a,b)=>use(b[1][0])-use(a[1][0])||b[1].length-a[1].length)
+    const names=new Map();for(const [,r] of groups)names.set(r[0].name,1+(names.get(r[0].name)||0))
+    const some=allTiles?groups:groups.slice(0,12)
+    return '<div class="findTiles">'+some.map(([k,r])=>'<button type="button" data-name="'+esc(k)+'">'+tools.icon(r[0])+'<span>'+(names.get(r[0].name)>1?'<small>'+esc(label(r[0].sheet))+'</small>':'')+esc(r[0].name)+'</span></button>').join('')+'</div>'+
+      (some.length<groups.length?'<button type="button" class="findFold" id="moreTiles">ほかの品名も見る</button>':'')
+  }
+  function searchHTML(q){
+    if(!q)return tilesHTML()
+    let hits=found?directoryRows.filter(x=>nameOf(x)===found):directoryRows.filter(x=>directory.search(x,q))
+    // 倉庫にある物が1つの品名に決まれば、サイズを並べる。
+    const near=hits.filter(x=>x.qty>0||seen.has(x.id)),main=near.length?near:hits
+    let out=''
+    if(groupsOf(main).size===1){
+      const all=directoryRows.filter(x=>nameOf(x)===nameOf(main[0]))
+      const chips=(all.length>12?all.filter(x=>x.qty>0):all).slice().sort((a,b)=>sorter.compare(a.spec,b.spec))
+      if(chips.length>1)out+='<div class="findSizes">'+chips.map(x=>'<button type="button" data-size="'+esc(x.id)+'" aria-pressed="'+(found?foundSize===sizeOf(x):main.length===1&&main[0].id===x.id)+'">'+esc(tidy(x.spec)||'規格なし')+'</button>').join('')+'</div>'
+      if(foundSize)hits=hits.filter(x=>sizeOf(x)===foundSize)
+    }
+    const order=(a,b)=>sorter.compare(a.name,b.name)||sorter.compare(a.spec,b.spec)
+    // 数を0にした直後の物は、押し間違いを直せるようにその場に残す。
+    const have=hits.filter(x=>x.qty>0||seen.has(x.id)).sort(order),none=hits.filter(x=>!x.qty&&!seen.has(x.id)).sort(order)
+    const sheets=new Map();for(const x of hits)sheets.set(x.name,(sheets.get(x.name)||new Set()).add(x.sheet))
+    const card=rows=>'<section class="tag">'+rows.slice(0,pageSize).map(x=>{if(x.qty>0)seen.add(x.id);return drawStockRow(x,sheets.get(x.name).size>1?'both':'name')}).join('')+'</section>'+(rows.length>pageSize?'<button type="button" id="nextRows">続きを表示</button>':'')
+    if(have.length)out+=card(have)
+    if(none.length)out+=seeZero||!have.length?card(none):'<button type="button" class="findFold" id="moreZero">在庫0の'+none.length+'件も見る</button>'
+    if(!hits.length)out+='<p class="findNone">見つかりません</p><button type="button" id="createItem">「'+esc(q)+'」を登録</button>'
+    return out
   }
   function renderList(){
     if(view!=='list'||!ready)return
@@ -585,41 +645,60 @@ body.stockReady .titleRow h1{display:flex;align-items:center;gap:8px}
     const q=tidy($('q').value)
     searching=searching||!!q
     searchBox.hidden=!searching
+    document.body.classList.toggle('finding',searching)
+    $('clearSearch').hidden=!q
     $('tabBar').hidden=searching
     $('openSearch').setAttribute('aria-pressed',String(searching))
     directoryRows=directory.browse(items)
     byReference=new Map(directoryRows.map(x=>[x.id,x]))
-    const rows=searching?(q?directoryRows.filter(x=>directory.search(x,q)):[]):branches(directoryRows)
-    rows.sort((a,b)=>Number(!a.qty)-Number(!b.qty)||sorter.compare(a.spec,b.spec))
-    const zeros=rows.filter(x=>!x.qty).length
-    let out=searching?'<div class="resultTitle">'+(q?rows.length+'件の検索結果':'全分類から検索　例　エルボ25、KEL25WK')+'</div>':''
-    if(rows.length){
-      const first=rows[0]
-      out+='<section class="tag">'+(searching?'':'<h2>'+(first.j?jHeading(first):tools.heading(first))+'</h2>')
-      const labels=new Set(), repeated=new Set()
-      for(const x of rows){const k=entry.specKey(x.spec);if(labels.has(k))repeated.add(k);labels.add(k)}
-      for(const [i,x] of rows.slice(0,pageSize).entries()){
-        if(i===rows.length-zeros)out+='<div class="zeroLabel">在庫なし　'+zeros+'規格</div>'
-        out+=drawStockRow(x,searching||first.name!==x.name||repeated.has(entry.specKey(x.spec)))
+    let out=''
+    if(searching)out=searchHTML(q)
+    else{
+      const rows=branches(directoryRows)
+      rows.sort((a,b)=>Number(!a.qty)-Number(!b.qty)||sorter.compare(a.spec,b.spec))
+      const zeros=rows.filter(x=>!x.qty).length
+      if(rows.length){
+        const first=rows[0]
+        out+='<section class="tag"><h2>'+(first.j?jHeading(first):tools.heading(first))+'</h2>'
+        const labels=new Set(), repeated=new Set()
+        for(const x of rows){const k=entry.specKey(x.spec);if(labels.has(k))repeated.add(k);labels.add(k)}
+        for(const [i,x] of rows.slice(0,pageSize).entries()){
+          if(i===rows.length-zeros)out+='<div class="zeroLabel">在庫なし　'+zeros+'規格</div>'
+          out+=drawStockRow(x,first.name!==x.name||repeated.has(entry.specKey(x.spec)))
+        }
+        out+='</section>'
       }
-      out+='</section>'
+      if(pageSize<rows.length)out+='<button type="button" id="nextRows">続きを表示</button>'
     }
-    if(pageSize<rows.length)out+='<button type="button" id="nextRows">続きを表示</button>'
-    if(searching)out+='<button type="button" id="createItem">＋ 見つからない資材を登録</button>'
     $('main').removeAttribute('aria-busy');$('main').innerHTML=out
     if($('nextRows'))$('nextRows').onclick=()=>{pageSize+=70;renderList()}
     if($('createItem'))$('createItem').onclick=()=>tools.guard(()=>{openForm(null);$('fName').value=q})
+    if(!searching)return
+    const redraw=fn=>()=>{fn();pageSize=70;renderList();cue('select')}
+    if($('moreTiles'))$('moreTiles').onclick=redraw(()=>{allTiles=true})
+    if($('moreZero'))$('moreZero').onclick=redraw(()=>{seeZero=true})
+    for(const b of $('main').querySelectorAll('[data-name]'))b.onclick=redraw(()=>{
+      resetFind();found=b.dataset.name;$('q').value=JSON.parse(found)[1];window.scrollTo(0,0)
+    })
+    for(const b of $('main').querySelectorAll('[data-size]'))b.onclick=redraw(()=>{
+      const x=byReference.get(b.dataset.size),on=b.getAttribute('aria-pressed')==='true'
+      if(!x)return
+      resetFind();found=nameOf(x);foundSize=on?'':sizeOf(x)
+      $('q').value=x.name+(on?'':' '+tidy(x.spec))
+    })
   }
   $('main').addEventListener('click',e=>{
     const b=e.target.closest('[data-detail]')
     if(b&&b.isConnected&&byReference.has(b.dataset.detail))tools.guard(()=>inspect(byReference.get(b.dataset.detail)))
   })
   $('openSearch').onclick=()=>tools.guard(()=>{
-    hasInput=true;searching=true;pageSize=70;renderList();window.scrollTo(0,0);$('q').focus();cue('open')
+    scrollBack=window.scrollY;resetFind()
+    hasInput=true;searching=true;pageSize=70;renderList();window.scrollTo(0,0);cue('open')
   })
-  $('q').oninput=()=>{hasInput=true;pageSize=70;if(view==='list')renderList()}
-  $('q').onkeydown=e=>{if(e.key==='Escape')$('closeSearch').click();else if(e.key==='Enter')$('q').blur()}
-  $('closeSearch').onclick=()=>{searching=false;$('q').value='';renderList();cue('back')}
+  $('q').oninput=()=>{hasInput=true;pageSize=70;resetFind();if(view==='list')renderList()}
+  $('q').onkeydown=e=>{if(e.key==='Escape')$('closeSearch').click();else if(e.key==='Enter'&&!e.isComposing)$('q').blur()}
+  $('clearSearch').onclick=()=>{$('q').value='';resetFind();pageSize=70;renderList();window.scrollTo(0,0);cue('back')}
+  $('closeSearch').onclick=()=>{searching=false;$('q').value='';resetFind();pageSize=70;renderList();window.scrollTo(0,scrollBack);cue('back')}
   function locate(x){
     if(!x)return
     const current=directory.browse([x])[0]
@@ -668,7 +747,6 @@ body.stockReady .titleRow h1{display:flex;align-items:center;gap:8px}
   // 通知：うまくいった時は丸と✓を描く。うまくいかなかった時は赤い「!」。取り消せる間は下の線が縮んでいく
   const MARK_OK = 'M8 13.5l3.2 3.2L18.5 9.5', MARK_ERR = 'M13 7.5v7M13 18.3v.2', TOAST_MS = 6000;
   function toast(text, undo, isErr) {
-    undo=null
     const t = $('toast');
     t.classList.remove('on', 'timed', 'err'); void t.offsetWidth;
     $('toastText').textContent = text;
@@ -831,12 +909,12 @@ body.stockReady .titleRow h1{display:flex;align-items:center;gap:8px}
       for(const step of work){
         const {x,d}=step;
         current=x;partial=0;
-        if(order)$('applyOrder').textContent='反映中 '+(index+1)+' / '+work.length;
+        if(order)$('applyOrder').textContent='入荷中 '+(index+1)+' / '+work.length;
         if(x.virtual){
           started=true;
           const j=await api({action:'add',name:x.name,spec:x.spec,sheet:x.sheet,qty:d});
           if(!j.item?.id||j.item.qty!==d)throw Error('uncertain');
-          items.push(j.item);sortItems();ok.push({x:j.item,d});
+          items.push(j.item);sortItems();ok.push({x:j.item,d,code:eventKey(j.item.id,j.item.updatedAt)});
         }else{
           // 既存の倉庫APIは増減1回50個まで。途中まで受理された場合は自動でやり直さない。
           let rest=d;
@@ -860,13 +938,13 @@ body.stockReady .titleRow h1{display:flex;align-items:center;gap:8px}
       if(started){
         // 通信が切れた場合もサーバーでは保存が完了している可能性がある。
         if(order)markPhoto(order.photo,'checking');
-        const message=ok.length+'品目の保存を確認しました。'+(current?what(current)+(partial?'（'+Math.abs(partial)+'個まで確認）':'')+'から先は要確認です。':'')+'「最近の記録」を確認してから再入力してください。';
+        const kept=ok.length?ok.length+'品は保存できました。':'';
+        const message=kept+(partial?what(current)+'は'+Math.abs(partial)+'個まで保存できました。残りは、':kept&&current?what(current)+'から先は、':'保存できたか分かりません。')+'「最近の記録」を確かめてください。';
         error=Object.assign(Error('uncertain'),{detail:message,done:ok.length});
         try{const fresh=await api({action:'list'});if(Array.isArray(fresh.items)){items=fresh.items;sortItems()}}catch{}
       }
     }finally{
       sending=false;busy.clear();
-      if(order)$('applyOrder').textContent='一括で反映';
     }
     return {ok,failed,error};
   }
@@ -880,6 +958,8 @@ body.stockReady .titleRow h1{display:flex;align-items:center;gap:8px}
     const r=await send(list,data);
     if(r.error){if(r.error.message!=='duplicate_photo')render();throw r.error}
     searching=false;sheetFilter='';$('q').value='';render();window.scrollTo(0,0);
+    // 1回50個までの決まりの中で戻せる時だけ、取り消しを出す。
+    return {undo:r.ok.every(v=>v.d<=50)?()=>undoSent(r.ok):null};
   }
 
   // 確定した直後の「取り消し」：逆の数を送る（これも記録に残る）

@@ -14,103 +14,109 @@
  const icon=path=>'<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round" stroke-linecap="round"><path d="'+path+'"/></svg>'
  const plus=icon('M4 4h16v16H4z M12 8v8 M8 12h8')
  const share=icon('M12 15V2 M8 6l4-4 4 4 M7 10H4v12h16V10h-3')
- const dots=icon('M12 4v1 M12 11.5v1 M12 19v1')
- const tick=icon('M4 13l5 5 11-12')
+ const dots=(vertical)=>'<svg aria-hidden="true" viewBox="0 0 24 24" fill="currentColor">'+[5,12,19].map(n=>'<circle r="2.1" cx="'+(vertical?12:n)+'" cy="'+(vertical?n:12)+'"/>').join('')+'</svg>'
+ const arrow=icon('M12 4v15 M6 13l6 6 6-6')
  const style=document.createElement('style')
  style.textContent=`
  #homeBar,#homeRetry{margin:10px 12px 0}
  #homeBar{border:1px solid #b9d6ee;border-radius:14px;background:#f1f8ff;padding:10px 12px;color:#153963}
- #homeBar[hidden],#homeGuide[hidden],#homeDone[hidden],#homeRetry[hidden],#homeInfo [hidden],#stockLessons #homeMovie[hidden]{display:none!important}
+ #homeBar[hidden],#homeGuide[hidden],#homeRetry[hidden],#homeInfo [hidden],#stockLessons #homeMovie[hidden]{display:none!important}
  #homeBar .homeActions{display:flex;align-items:stretch;gap:6px}
  #homeBar button,#homeRetry button,#homeGuide,#stockLessons #homeMovie{font:inherit;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:7px;min-height:44px;background:none;color:#215987;border:0;font-size:.94rem;font-weight:700;border-radius:10px}
  #homeBar #addHome{background:#175da7;color:white;padding:8px;flex:1}
  #homeBar #homeLater{font-size:.88rem;white-space:nowrap;padding:0 5px}
  #homeBar button:active,#homeRetry button:active,#homeGuide:active{opacity:.7}
  #homeGuide,#homeRetry button,#stockLessons #homeMovie{width:100%;border:1px solid #c4d9ed;background:#fff;margin:0 0 8px}
- #supportDraft #homeGuide{margin:14px 0 4px}#homeDone{font-size:.875rem;border:0;padding:6px 8px;min-height:40px;color:#36577a;text-decoration:underline;margin:-6px auto 6px;background:none}
+ #supportDraft #homeGuide{margin:14px 0 4px}
  #stockLessons #homeMovie{width:calc(100% - 24px);margin:10px 12px 0}
  #homeInfo p{font-size:1rem;color:#375473;line-height:1.55}
  #homeInfo .wide{margin:8px 0 0}
- .homeWalk{list-style:none;padding:0;margin:12px 0}
- .homeWalk li{display:flex;align-items:center;gap:12px;line-height:1.4;padding:13px 12px;background:#f0f6fc;margin-bottom:9px;border-radius:12px;font-size:1rem;font-weight:700;color:#153963}
- .homeWalk li span{font-size:.9rem;border-radius:50%;height:26px;width:26px;text-align:center;line-height:26px;background:#1c5f9e;color:white;flex:none}
- .homeWalk li svg{width:24px;height:24px;color:#125da5;flex:none}
- @media(prefers-reduced-motion:no-preference){
- .homeWalk li{animation:homeFocus 5.4s ease-in-out 2}
- .homeWalk li:nth-child(2){animation-delay:1.8s}
- .homeWalk li:nth-child(3){animation-delay:3.6s}
- @keyframes homeFocus{0%,33%,100%{box-shadow:none}6%,25%{box-shadow:inset 0 0 0 2px #2273c4;background:#e1f0ff}}
- }
- @media(max-width:360px){#homeBar{padding:9px}#homeBar #addHome{font-size:.88rem;padding:5px}#homeBar #homeLater{padding:0 2px}.homeWalk li{gap:7px;padding:12px 8px}}
+ @media(max-width:360px){#homeBar{padding:9px}#homeBar #addHome{font-size:.88rem;padding:5px}#homeBar #homeLater{padding:0 2px}}
  `
  document.head.append(style)
- // iPhoneのブラウザは見分けられないことがあるので、利用者も選び直せるようにする。
- const browserStyle=document.createElement('style')
- browserStyle.textContent=`
- .homeBrowser{font:inherit;color:#183d65;line-height:1.45}
- .homeBrowser .homePick{display:flex;gap:4px;margin:5px 0 12px;border-radius:12px;background:#eaf1f9;padding:4px}
- .homeBrowser .homePick button{font:inherit;font-weight:700;font-size:15px;flex:1;background:none;color:#294d70;min-height:44px;border:0;border-radius:9px;padding:7px 2px;cursor:pointer}
- .homeBrowser .homePick button[aria-pressed=true]{background:#175da7;color:white}
- .homeBrowser .homeWalk li{gap:9px;padding:11px 9px}
- .homeBrowser .homeWalk small,.homeBrowser .homeNote{display:block;font-size:14px;line-height:1.45;font-weight:400;color:#385673;margin:4px 0 0}
- .homeBrowser .homeWalk strong{font-weight:700}
- .homeBrowser .homeWalk div{flex:1;min-width:0}
- .homeBrowser .homeCopy{border:none;border-radius:10px;display:block;background:#175da7;color:white;min-height:50px;font:inherit;font-weight:700;margin:10px auto;padding:10px;width:100%;cursor:pointer}
- .homeBrowser .homeAddress{box-sizing:border-box;padding:9px;width:100%;font-size:16px;border:1px solid #a5bbd4;border-radius:6px}
- .homeBrowser .homeExplain{font-weight:700;margin:10px 0}
- .homeBrowser .homeStatus:not(:empty){margin:8px 0;padding:9px;background:#e5f6ed;color:#154734;border-radius:10px}
- .homeBrowser details{margin:12px 0 0;font-size:15px}
- .homeBrowser summary{padding:9px 0;color:#145da4;cursor:pointer;font-weight:bold}
- .homeBrowser .homeCaption{font-size:14px;color:#435f7e}
+ const guideStyle=document.createElement('style')
+ guideStyle.textContent=`
+ .homeGo{display:grid;gap:9px;margin:0;padding:0;list-style:none;color:#133757}
+ .homeGo li{display:grid;grid-template-columns:30px 92px minmax(0,1fr);align-items:center;gap:11px;min-height:74px;padding:9px 11px;border:1px solid #dbe6f0;border-radius:17px;background:#fff}
+ .homeGo em{display:grid;place-items:center;width:28px;height:28px;border-radius:50%;background:#125daa;color:#fff;font-size:15px;font-style:normal;font-weight:800}
+ .homeGo .pic{display:grid;place-items:center;height:54px;border-radius:11px;background:#e9eef3;color:#1c2b39}
+ .homeGo .pic span{display:grid;place-items:center;min-width:36px;min-height:32px;padding:2px 5px;outline:3px solid #ee5a24;outline-offset:3px;border-radius:9px}
+ .homeGo .pic .blue{padding:3px 11px;background:#0a7aff;color:#fff;font-size:14px;font-weight:700}
+ .homeGo .pic svg{width:25px;height:25px}
+ .homeGo strong{display:block;font-size:17px;line-height:1.3}
+ .homeGo small{display:block;margin-top:2px;font-size:13px;font-weight:600;line-height:1.4;color:#4c6c86}
+ .homeGo small.safe{font-weight:700;color:#007464}
+ .homeHelp{margin:10px 0 0;font-size:15px;line-height:1.6;color:#36556f}
+ .homeHelp summary{display:flex;align-items:center;justify-content:center;min-height:46px;color:#4c6c86;cursor:pointer;list-style:none}
+ .homeHelp summary::-webkit-details-marker{display:none}
+ .homeHelp summary::after{content:'';width:7px;height:7px;margin:-4px 0 0 9px;border:solid;border-width:0 2px 2px 0;transform:rotate(45deg)}
+ .homeHelp p{margin:0 0 12px}
+ .homeCopy{display:flex;align-items:center;justify-content:center;width:100%;min-height:56px;margin:0;padding:8px;border:0;border-radius:16px;background:#125daa;color:#fff;font:inherit;font-size:17px;font-weight:800;cursor:pointer}
+ .homeAddress{box-sizing:border-box;width:100%;margin-top:9px;padding:9px;border:1px solid #a5bbd4;border-radius:9px;font-size:16px}
+ .homeStatus{margin-top:9px;line-height:1.55;text-align:center;font-weight:700;color:#007464}
+ .homeTitle{margin:0 0 6px;font-size:21px;font-weight:800;line-height:1.4;text-align:center;color:#133757}
+ .homeSub{margin:0 0 16px;font-size:15px;line-height:1.55;text-align:center;color:#4c6c86}
+ #homeInfo{padding:14px 18px calc(18px + env(safe-area-inset-bottom));border-radius:26px 26px 0 0;color:#133757}
+ #homeInfo .top{position:sticky;top:-14px;z-index:2;height:0;margin:0;justify-content:flex-end}
+ #homeInfo .top h3{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+ #homeInfo .top .close{width:44px;height:44px;flex:none;margin:36px -8px 0 0;background:none;color:#3d5a74}
+ #homeSteps{padding-top:46px}
+ .homeWhy{display:grid;gap:10px;margin:0 0 18px}
+ .homeWhy>div{display:grid;grid-template-columns:50px minmax(0,1fr);align-items:center;gap:10px;padding:13px 12px;border-radius:18px;background:#f1f5f9}
+ .homeWhy b{font-size:14px;color:#4c6c86}
+ .homeWhy .path{display:flex;align-items:center;gap:7px;font-size:13px;font-weight:700;color:#4a667f}
+ .homeWhy .path span{padding:7px 8px;border:1px solid #d6e1eb;border-radius:10px;background:#fff;white-space:nowrap}
+ .homeWhy .new{background:#e4f0ff}.homeWhy .new b{color:#125daa}
+ .homeWhy .new .path{font-size:17px;font-weight:800;color:#125daa}
+ .homeWhy img{width:56px;height:56px;border-radius:14px;box-shadow:0 3px 9px #1b3c5a33}
+ #homeInfo #homeInstall{display:flex;flex-direction:column;align-items:center;justify-content:center;width:100%;min-height:62px;margin:0;border:0;border-radius:17px;background:#125daa;color:#fff;font-size:19px;font-weight:800;line-height:1.3}
+ #homeInfo #homeInstall small{font-size:14px;font-weight:600}
+ #homeInfo #homeAlready{width:100%;min-height:46px;margin:8px 0 0;border:0;background:none;color:#185b9a;font-size:16px;font-weight:700}
+ .homeHere{display:flex;align-items:center;gap:6px;padding:14px 22px 0 0;justify-content:flex-end;color:#c9430f;font-size:17px;font-weight:800}
+ .homeHere.center{justify-content:center;padding-right:0}
+ .homeHere svg{width:28px;height:28px}
+ .homeHere.up svg{transform:rotate(180deg)}
+ @media(max-width:350px){.homeWhy .path span{padding:6px 5px;font-size:12px}.homeGo li{grid-template-columns:28px 72px minmax(0,1fr);gap:8px}}
+ @media(prefers-reduced-motion:no-preference){.homeHere{animation:homeBob 1.1s ease-in-out infinite}@keyframes homeBob{50%{transform:translateY(5px)}}}
  `
- document.head.append(browserStyle)
- function walkthrough(panel,t,failed=false){
-   const android=/Android/i.test(navigator.userAgent)
-   const row=entries=>'<ol class="homeWalk">'+entries.map(([svg,label,hint],i)=>'<li><span>'+(i+1)+'</span>'+svg+'<div><strong>'+label+'</strong>'+(hint?'<small>'+hint+'</small>':'')+'</div></li>').join('')+'</ol>'
-   const copyBlock=app=>'<button class="homeCopy" type="button">'+app+'用のリンクをコピー</button><input readonly class="homeAddress" aria-label="ホーム画面追加用リンク" hidden><div class="homeStatus" role="status"></div><div class="homeNote">'+app+'を開き、アドレス欄を長押しして貼り付けると、追加の手順が開きます。</div>'
-   const iosSteps=chrome=>row([
-     [share,'共有を押す',chrome?'アドレス欄の右にある、上向き矢印のマークです。':'四角から上向きの矢印が出たマークです。見えなければ「…」かページメニューを開きます。'],
-     [plus,'ホーム画面に追加','メニューを上にスワイプして探します。「お気に入りに追加」はブラウザ内の保存です。'],
-     [tick,'「追加」を押す','「Webアプリとして開く」があればオンにします。']
-   ])
-   function content(id){
-     if(failed)return '<div class="homeExplain">ブラウザを開けませんでした。</div>'+copyBlock(apple?'Safari':'Chrome')
-     if(apple){
-       if(id==='brave')return '<div class="homeExplain">Braveで「ホーム画面に追加」が見つからないときは、Safariを使います。</div><div class="homeNote">「お気に入りに追加」では、ホーム画面にアイコンは出ません。</div>'+copyBlock('Safari')+'<details><summary>Safariを開いたあとの手順</summary>'+iosSteps(false)+'</details>'
-       return iosSteps(id==='chrome')+'<details><summary>「ホーム画面に追加」が見当たらない</summary><div class="homeNote">共有メニューを一番下まで見て、「アクションを編集」があれば開きます。「ホーム画面に追加」の横の＋を押して、共有メニューに戻ります。</div>'+(id==='chrome'?copyBlock('Safari'):'<div class="homeNote">Braveをお使いなら、上の「Brave」を選んでください。</div>')+'</details>'
-     }
-     return row([[dots,'メニューを開く',android?'アドレス欄の近くや画面の端で「︙」を探します。':'スマホでは「︙」や「…」が目印です。'],
-       [plus,'ホーム画面に追加','「アプリをインストール」や「インストールしてショートカットを作成」と表示されることもあります。'],
-       [tick,'追加・インストール','「ショートカットを作成」が出たら選び、「追加」を押します。']])+
-       '<details><summary>追加の項目がないとき</summary><div class="homeNote">お気に入りはブラウザ内の保存です。AndroidではChromeでもお試しください。</div>'+copyBlock('Chrome')+'</details>'
-   }
-   const pick=apple&&!failed
-   panel.innerHTML='<div class="homeBrowser">'+(pick?'<div class="homeCaption">今開いているブラウザを選べます</div><div class="homePick" role="group" aria-label="ブラウザ"><button type="button" data-view="safari">Safari</button><button type="button" data-view="chrome">Chrome</button><button type="button" data-view="brave">Brave</button></div>':'')+'<div class="homePath"></div></div>'
-   const pickers=panel.querySelectorAll('[data-view]'),path=panel.querySelector('.homePath')
-   let manual=false
-   function choose(id){
-     for(const b of pickers)b.setAttribute('aria-pressed',String(id===b.dataset.view))
-     path.innerHTML=content(id)
-     const copy=path.querySelector('.homeCopy')
-     if(copy)copy.onclick=async()=>{
-       const note=path.querySelector('.homeStatus'),input=path.querySelector('.homeAddress')
-       // 共有するのは登録用の固定URLのみ。現在のURLにある認証用の値を含めない。
-       try{
-         await navigator.clipboard.writeText(t.url)
-         input.hidden=true
-         note.textContent='コピーしました。次は'+(apple?'Safari':'Chrome')+'を開きます。'
-       }catch{
-         input.value=t.url;input.hidden=false
-         input.focus();input.select();input.setSelectionRange(0,input.value.length)
-         note.textContent='上のリンクを長押ししてコピーしてください。'
-       }
+ document.head.append(guideStyle)
+ // 今のブラウザに合う手順だけを出す。見分けられない時の逃げ道は「うまくいかない時」に畳む。
+ const ua=navigator.userAgent,tablet=/iPad/.test(ua)||navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1
+ function browserKind(){
+   if(!apple)return /Android/i.test(ua)?(/SamsungBrowser/i.test(ua)?'samsung':'android'):'pc'
+   if(navigator.brave||/Brave/i.test(ua))return 'brave'
+   if(/CriOS/i.test(ua))return 'chrome'
+   if(/FxiOS|EdgiOS|OPiOS|OPT\/|DuckDuckGo|GSA\//i.test(ua))return 'other'
+   // iOS 26 からは、共有が「…」の中に入った。
+   return Number(ua.match(/Version\/(\d+)/)?.[1]||26)>=26?'safari':'safariOld'
+ }
+ function walkthrough(panel,t,failed=false,page=false){
+   const kind=browserKind()
+   const row=list=>'<ol class="homeGo">'+list.map(([pic,label,hint,safe],i)=>'<li><em>'+(i+1)+'</em><span class="pic" aria-hidden="true"><span'+(pic==='追加'?' class="blue"':'')+'>'+pic+'</span></span><div><strong>'+label+'</strong>'+(hint?'<small'+(safe?' class="safe"':'')+'>'+hint+'</small>':'')+'</div></li>').join('')+'</ol>'
+   const here=(way='')=>page?'<div class="homeHere '+way+'">まずここ '+arrow+'</div>':''
+   const help=(text,app)=>'<details class="homeHelp"><summary>うまくいかない時</summary><p>'+text+'</p>'+(app?copy(app):'')+'</details>'
+   const copy=app=>'<button class="homeCopy" type="button" data-app="'+app+'">'+app+'用のリンクをコピー</button><input readonly class="homeAddress" aria-label="リンク" hidden><div class="homeStatus" role="status"></div>'
+   const move=(title,app)=>'<p class="homeTitle">'+title+'</p><p class="homeSub">リンクをコピーして、'+app+'の上の欄に貼り付けると続けられます。</p>'+copy(app)
+   const shared=hint=>[share,'共有'+(hint?'<small>'+hint+'</small>':''),'だれにも送られません',true]
+   const put=[plus,'ホーム画面に追加','なければ「その他」の中'],end=['追加','追加']
+   const appleHelp='「ホーム画面に追加」が無い時は、一番下の「アクションを編集」を押し、「ホーム画面に追加」の＋を押します。'
+   if(failed)panel.innerHTML=move('ブラウザを開けませんでした',apple?'Safari':'Chrome')
+   else if(kind==='brave'||kind==='other')panel.innerHTML=move('Safariで開いてください','Safari')
+   else if(kind==='safari')panel.innerHTML=row(tablet?[shared('右上'),put,end]:[[dots(),'右下の「…」','なければ2へ'],shared(),put,end])+help(appleHelp,'')+(tablet?'':here())
+   else if(kind==='safariOld')panel.innerHTML=row([shared(tablet?'右上':'下のまん中'),[plus,'ホーム画面に追加','下へ送ると出ます'],end])+help(appleHelp,'')+(tablet?'':here('center'))
+   else if(kind==='chrome')panel.innerHTML=row([shared('アドレス欄の右はし'),put,end])+help(appleHelp,'Safari')
+   else panel.innerHTML=(kind==='android'?here('up'):'')+row([[dots(true),kind==='android'?'右上の「︙」':'メニューを開く',kind==='android'?'':'「︙」や「≡」'],[plus,'ホーム画面に追加','「アプリをインストール」のことも'],['追加','追加','「インストール」のことも']])+help('項目が無い時は、Chromeで開いてください。','Chrome')
+   for(const b of panel.querySelectorAll('.homeCopy'))b.onclick=async()=>{
+     const input=panel.querySelector('.homeAddress'),note=panel.querySelector('.homeStatus')
+     // 共有するのは登録用の固定URLのみ。現在のURLにある認証用の値を含めない。
+     try{
+       await navigator.clipboard.writeText(t.url)
+       input.hidden=true;note.textContent='コピーしました。'+b.dataset.app+'を開いて貼り付けてください。'
+     }catch{
+       input.value=t.url;input.hidden=false;input.focus();input.select();input.setSelectionRange(0,input.value.length)
+       note.textContent='上のリンクを長押ししてコピーしてください。'
      }
    }
-   for(const b of pickers)b.onclick=()=>{manual=true;choose(b.dataset.view)}
-   choose(/CriOS/i.test(navigator.userAgent)?'chrome':/Brave/i.test(navigator.userAgent)?'brave':'safari')
-   if(pick)try{
-     Promise.resolve(navigator.brave?.isBrave?.()).then(ok=>{if(ok&&!manual&&path.isConnected)choose('brave')}).catch(()=>{})
-   }catch{}
  }
 
  function target(field,works,site){
@@ -153,13 +159,20 @@
    installed=()=>{write(t.key,'1');added=true;changed()}
    document.addEventListener('DOMContentLoaded',()=>{
      const panel=document.getElementById('shortcutPanel')
-     document.getElementById('goStock').href=t.base.href
+     const go=document.getElementById('goStock'),title=document.getElementById('shortcutTitle')
+     go.href=t.base.href
+     // 押し間違いで「置いた」になった時も、手順へ戻れるようにする。
+     const again=document.getElementById('homeAgain')
+     again.onclick=()=>{added=false;changed()}
      changed=()=>{
-       if(added){panel.innerHTML='<p>ホーム画面に追加済みです。</p>';return}
+       go.hidden=!added
+       if(added){title.textContent='ホーム画面に置けました';panel.innerHTML='<p class="homeSub">次からは、このアイコンを押すだけです。</p>';again.hidden=false;return}
+       again.hidden=true
        if(pending){
-         panel.innerHTML='<button type="button" class="primary">ホーム画面に追加</button>'
+         title.textContent='押すと置けます'
+         panel.innerHTML='<button type="button" class="homeCopy">アイコンを置く</button>'
          panel.querySelector('button').onclick=()=>ask(installed,()=>{},()=>{})
-       }else walkthrough(panel,t)
+       }else{title.textContent=/brave|other/.test(browserKind())?'ホーム画面に置く':'この順に押すだけ';walkthrough(panel,t,false,true)}
      }
      changed()
      detect(t).then(ok=>{if(ok)installed()})
@@ -170,18 +183,16 @@
    const {$,field}=ctx
    const sdk=()=>field&&!ctx.works?window.liff:window.woff
    const embedded=()=>{try{return !!sdk()?.isInClient?.()}catch{return true}}
-   const label='ホーム画面に追加'
+   const label='ホーム画面に置く'
    $('quick').insertAdjacentHTML('beforebegin','<section id="homeBar" aria-label="資材管理の起動" hidden><div class="homeActions"><button id="addHome" type="button">ホーム画面に追加</button><button id="homeLater" type="button">今はしない</button></div></section>')
-   $('supportOpen').insertAdjacentHTML('beforebegin','<button id="homeGuide" type="button" hidden>'+label+'</button><button id="homeDone" type="button" hidden>追加済みなので案内を消す</button>')
-   $('infoMenu').append($('homeDone'))
+   $('supportOpen').insertAdjacentHTML('beforebegin','<button id="homeGuide" type="button" hidden>'+label+'</button>')
    $('main').insertAdjacentHTML('afterend','<div id="homeRetry" hidden><button type="button">'+label+'</button></div>')
-   popup('homeInfo','ホーム画面に追加',`
+   popup('homeInfo',label,`
     <div id="homeSteps"></div>
-    <p id="homeHint" role="status"></p>
-    <button id="homeInstall" type="button" class="wide primary" hidden>ホーム画面に追加</button>
-    <button id="homeAlready" type="button" class="wide">追加済みなので案内を消す</button>`)
+    <button id="homeInstall" type="button" hidden>アイコンを置く<small></small></button>
+    <button id="homeAlready" type="button">もう置いてある</button>`)
    const bar=$('homeBar'),guide=$('homeGuide'),dialog=$('homeInfo'),retry=$('homeRetry')
-   let t,checked=false,enabled=false,inventory=false,added=false,later=false,generation=0
+   let stuck=false,t,checked=false,enabled=false,inventory=false,added=false,later=false,generation=0
    const eligible=()=>enabled&&checked&&!added&&!standalone()
    const direct=()=>!embedded()&&!!pending&&!busy
    function paint(){
@@ -189,8 +200,7 @@
      bar.hidden=!offer||!inventory||later||(!mobile&&!embedded()&&!pending)
      retry.hidden=!offer||!inventory||!later||read(t.key+':later')==='opened'
      guide.hidden=!offer
-     $('homeDone').hidden=!offer
-     $('homeInstall').hidden=!offer||!direct()
+     $('homeInstall').hidden=!offer||!direct()&&!embedded()||stuck
      if(dialog.open&&!offer)dialog.close()
    }
    function mark(item){
@@ -226,29 +236,34 @@
      dismiss()
      ctx.toast?.('あとから在庫一覧の下で追加できます')
    }
-   $('homeAlready').onclick=$('homeDone').onclick=installed
+   $('homeAlready').onclick=()=>{installed();if($('infoMenu').open)$('infoMenu').close();ctx.toast?.('わかりました')}
+   // 先に「何が楽になるか」を見せてから、ブラウザを開く。
    function showHelp(failed=false){
      if(!eligible())return
-     walkthrough($('homeSteps'),t,failed)
-     $('homeHint').textContent=''
+     stuck=failed
+     const steps=$('homeSteps'),way=embedded()?(field&&!ctx.works?['LINE','トーク','リンク']:['LINE WORKS','掲示板','リンク']):null
+     if(failed||!way&&!direct())walkthrough(steps,t,failed)
+     else steps.innerHTML='<div class="homeWhy">'+(way?'<div><b>いま</b><span class="path">'+way.map(w=>'<span>'+w+'</span>').join('›')+'</span></div>':'')+'<div class="new"><b>置くと</b><span class="path"><img alt="" src="app-192.png">1回で開く</span></div></div>'
+     $('homeInstall').querySelector('small').textContent=direct()?'':'最初の1回だけ。'+(apple?'Safari':'ブラウザ')+'が開きます'
      if(!dialog.open)dialog.showModal()
      paint()
    }
    async function start(){
-     if(!eligible()||busy||!ctx.guard())return
+     if(!eligible()||busy)return
      const item=t
      if(direct()){
-       await ask(()=>mark(item),()=>{if(item===t)dismiss()},()=>{if(item===t&&!added)showHelp()})
+       await ask(()=>mark(item),()=>{if(item===t){dismiss();if(dialog.open)dialog.close()}},()=>{if(item===t&&!added)showHelp()})
      }else if(embedded()){
        busy=true
        try{
          await sdk().openWindow({url:item.url,external:true})
-         if(item===t){dismiss('opened');if($('infoMenu').open)$('infoMenu').close()}
+         if(item===t){dismiss('opened');dialog.close();if($('infoMenu').open)$('infoMenu').close()}
        }catch{if(item===t)showHelp(true)}
        finally{busy=false;paint()}
      }else showHelp()
    }
-   $('addHome').onclick=guide.onclick=retry.querySelector('button').onclick=$('homeInstall').onclick=start
+   $('addHome').onclick=guide.onclick=retry.querySelector('button').onclick=()=>{if(eligible()&&!busy&&ctx.guard())showHelp()}
+   $('homeInstall').onclick=start
    return {access(ok,list){
      enabled=!!ok;inventory=!!(ok&&list)
      if(!ok){generation++;checked=false;paint();return}

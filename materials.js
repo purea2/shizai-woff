@@ -12,7 +12,7 @@ function mountStockTools(ctx){
  #quick button,.stockDialog button{display:flex;justify-content:center;align-items:center;gap:6px}
  #quick button{font-size:15px;min-height:46px}
  #quick svg,.stockDialog svg{width:21px;height:21px}
- #quick #talk,#listen{background:#dcf7ef;color:#005c50;border-color:#8ad4c5}
+ #quick #talk{background:#dcf7ef;color:#005c50;border-color:#8ad4c5}
  #quick #camera{grid-column:1/-1;color:var(--blue)}
  #quick #new,.sizePlus,.stockDialog .primary,.stockDialog button[aria-pressed=true],.quickSet button[aria-pressed=true]{background:var(--blue);color:white;border-color:var(--blue)}
  #quick button:active,.stockDialog button:active,.sizePlus:active,.bin:active,.quickSet button:active{transform:scale(.97)}
@@ -29,18 +29,15 @@ function mountStockTools(ctx){
  .stockDialog::backdrop{background:#0b203a88}.stockDialog *{box-sizing:border-box}
  .stockDialog h3{font-size:19px;margin:0 auto 0 0}.stockDialog .top,.stockDialog .buttons,.stockDialog .lineup,.quickSet{display:flex;align-items:center;gap:8px;margin:5px 0 13px}
  .stockDialog .buttons button{flex:1}
- .stockDialog .wide,#result button,#samples button{width:100%;margin:9px 0}
+ .stockDialog .wide,#result button{width:100%;margin:9px 0}
  .stockDialog .close{border:none;min-width:40px;font-size:21px}
- .stockDialog .muted,.stockDialog .place,#voiceStatus,#scanStatus,#orderPlace{font-size:13px;color:#485c76;margin:6px 0 13px;overflow-wrap:anywhere}
+ .stockDialog .muted,.stockDialog .place{font-size:13px;color:#485c76;margin:6px 0 13px;overflow-wrap:anywhere}
  .stockDialog input:not([type=checkbox]){width:100%;border:1px solid #b6cae2;border-radius:10px;padding:11px;font-size:16px;background:white;color:#132b44;min-width:0}
  .quickSet{flex-wrap:wrap;display:flex;gap:6px;margin:8px 0 12px}
  .quickSet button{flex:auto;min-height:37px;font-size:14px;padding:6px 10px}
  .stockDialog .preview{padding:14px;background:#edf5ff;border-radius:11px;margin:12px 0;font-size:19px;font-weight:bold}
  .stockDialog .bad,.stockDialog .issue{color:#ac2419}.stockDialog button:disabled{opacity:.48;cursor:default}
- #listen{padding:15px 34px;border-radius:32px;margin:14px auto;background:#087965;color:white;min-width:138px}
- #listen.live{background:#b53526;animation:micPulse 1.2s infinite}
- @keyframes micPulse{50%{box-shadow:0 0 0 7px #ffe7e5}}
- #voiceStatus,.stockDialog .place{text-align:center}#samples button{font-size:14px;background:#f2f6fb;border:0;justify-content:flex-start}
+ .stockDialog .place{text-align:center}
  #result{margin:16px 0}#result p{font-size:14px}
  #form .quickSet{margin:5px 0 8px}
  #form .quickSet button{font-size:13px;min-height:34px;flex:1 0 18%;padding:4px}
@@ -49,9 +46,27 @@ function mountStockTools(ctx){
  document.head.append(style)
  const mic='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="8" y="2" width="8" height="13" rx="4" fill="currentColor" stroke-width="1"/><path d="M5 11a7 7 0 0 0 14 0M12 18v4M9 22h6"/></svg>'
  $('chips').insertAdjacentHTML('beforebegin',`<div id="quick" hidden><button id="new">＋ 新しい資材</button><button id="talk">${mic}音声入力</button><button id="camera" aria-label="注文書を撮影">注文書</button><button id="openSearch" type="button" aria-label="資材を検索"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg>検索</button></div>`)
+ const speechNotice='声は、端末やブラウザの音声認識サービスに送られる場合があります。'
  const popup=(id,title,body)=>document.body.insertAdjacentHTML('beforeend',`<dialog id="${id}" class="stockDialog" aria-labelledby="${id}Title"><div class="top"><h3 id="${id}Title">${title}</h3><button class="close" type="button" aria-label="閉じる">×</button></div>${body}</dialog>`)
  popup('batch','まとめて増減',`<div class="place"></div><p id="current"></p><div class="buttons"><button id="out">− 持ち出し</button><button id="in">＋ 補充</button></div><label for="amount" id="unit"></label><input id="amount" inputmode="numeric" maxlength="4" placeholder="数量を入力"><div class="preview" id="after"></div><div class="issue" role="alert"></div><div class="buttons"><button class="cancel">キャンセル</button><button id="saveQty" class="primary">確定する</button></div>`)
- popup('voice','音声入力',"<div class=\"place\"></div>\n <div class=\"recovery\"><button id=\"deviceVoice\" type=\"button\" class=\"wide primary\" hidden>この端末のマイクで話す</button>\n <p id=\"voiceModel\" class=\"speechPrivacy\" hidden>初回のみ約55MBを取得します。音声はこの端末で処理し、次回からすぐに聞き取ります。</p></div>\n <div class=\"speechActions\">\n   <button type=\"button\" id=\"listen\">話す</button>\n   <button type=\"button\" id=\"speakByKey\">キーボードを使う</button>\n </div>\n <div id=\"voiceStatus\" role=\"status\"></div>\n <input id=\"heard\" type=\"text\" enterkeyhint=\"done\" lang=\"ja\" autocorrect=\"off\" autocomplete=\"off\" maxlength=\"160\" aria-label=\"聞き取り結果を修正\" placeholder=\"例　エルボ25Aを5個持ち出し\">\n <div id=\"result\" aria-live=\"polite\"></div>\n <button id=\"externalVoice\" type=\"button\" class=\"wide\" hidden>ブラウザで音声入力を開く ↗</button>\n <button id=\"resetVoice\" type=\"button\" class=\"wide\" hidden>標準の音声入力に戻す</button>\n <div id=\"otherWords\" hidden></div>\n <details id=\"samples\"><summary>話し方の例</summary>\n   <p>エルボ25Aを5個持ち出し<br>チーズ20Aを3個入荷<br>ソケット25Aは何個？</p>\n </details>\n <p class=\"speechPrivacy\">標準の音声入力では、端末やブラウザの音声認識サービスに声が送られる場合があります。聞き取りだけでは在庫は変わりません。</p>")
+ popup('voice','音声入力',`${field?'<div class="place"></div>':''}<button type="button" id="listen"></button>
+  <p id="voiceStatus" role="status"></p>
+  <p id="voiceEg">「エルボ25Aを5個 持ち出し」</p>
+  <p id="voiceWhy" role="alert"></p>
+  <input id="heard" type="text" enterkeyhint="done" lang="ja" autocorrect="off" autocomplete="off" maxlength="160" aria-label="品名・サイズ・個数を文字で入力" placeholder="エルボ25A 5個 持ち出し">
+  <button type="button" id="typedNext">次へ</button>
+  <div id="result"></div>
+  <div id="otherWords" hidden></div>
+  <div id="voiceHelp"></div>
+  <div class="speechActions"><button type="button" id="speakAgain"></button><button type="button" id="speakByKey">文字で入力</button></div>
+  <details id="voiceMore"><summary>ほかの方法</summary><div>
+   <button id="deviceVoice" type="button" hidden>この端末のマイクで話す<small>初回だけ約55MBを取得します</small></button>
+   <button id="externalVoice" type="button" hidden>ブラウザで開いて話す</button>
+   <p id="micTip"></p>
+   <label><input type="checkbox" id="preferKeys">次からは文字で入力する</label>
+   <button id="resetVoice" type="button" hidden>標準の音声入力に戻す</button>
+  </div></details>
+  <p id="voiceNotice" hidden>${speechNotice}</p>`)
  const norm=s=>String(s??'').normalize('NFKC').trim().toUpperCase().replace(/\s+/g,'')
  const spec=s=>norm(s).replace(/[＊*X]/g,'×').replace(/^0+(\d)/,'$1').replace(/^(\d+)$/,'$1A')
  const place=()=>ctx.place()+'　'+$('me').textContent
@@ -220,7 +235,7 @@ function materialIcon(type,label){
     /白|ホワイト/.test(label)?['#54585d','#ffffff','#ffffff','#bec3c8','#e4e7e9']:
     ['#4d5156','#f4f5f5','#d5d7da','#9da2a8','#b6babe'];
   const paint='part-shade-'+(++materialPaint);
-  const rims={elbow:'M2 4h3v8H2zM12 19h8v3h-8z',angle:'M2 5h3v8H2zM14 19l6-6 2 2-6 6Z',tee:'M2 4h3v8H2zM19 4h3v8h-3zM8 18h8v3H8z',socket:'M2 6h4v12H2zM18 6h4v12h-4z',reduce:'M2 4h4v16H2zM17 8h5v8h-5z',pipe:'M2 8h2v8H2zM20 8h2v8h-2z',valve:'M2 7l10 5-10 5Z',box:'M3 7l9-5 9 5-9 5Z'};
+  const rims={elbow:'M2 4h3v8H2zM12 19h8v3h-8z',angle:'M2 5h3v8H2zM14 19l6-6 2 2-6 6Z',tee:'M2 4h3v8H2zM19 4h3v8h-3zM8 18h8v3H8z',socket:'M2 6h4v12H2zM18 6h4v12h-4z',reduce:'M2 4h4v16H2zM17 8h5v8h-5z',nipple:'M9 5h6v14H9z',flange:'M12 8.500a3.500 3.500 0 1 0 0 7a3.500 3.500 0 1 0 0-7Z',plug:'M4 10h16v3H4z',pipe:'M2 8h2v8H2zM20 8h2v8h-2z',valve:'M2 7l10 5-10 5Z',box:'M3 7l9-5 9 5-9 5Z'};
   return `<svg viewBox="0 0 24 24" aria-hidden="true" stroke-linejoin="round" stroke-linecap="round"><defs><linearGradient id="${paint}" x1="0" y1="0" x2="${type==="elbow"||type==="angle"?"-30%":"0"}" y2="100%"><stop stop-color="${light}"/><stop offset=".5" stop-color="${body}"/><stop offset="1" stop-color="${shadow}"/></linearGradient></defs><path fill="url(#${paint})" d="${paths[type]}"/><path fill="${cap}" d="${rims[type]}"/><path fill="none" stroke="${line}" stroke-width="1.55" d="${paths[type]}"/></svg>`;
 }
 
@@ -238,12 +253,20 @@ elbow:"M2 4h5A13 13 0 0 1 20 17v5h-8v-5a5 5 0 0 0-5-5H2ZM5 4v8m7 7h8",
 angle:"M2 5h6q5 0 8 4l6 6-6 6-6-6q-1-2-4-2H2ZM5 5v8m9 6 6-6",
 tee:"M2 4h20v8h-6v9H8v-9H2ZM5 4v8m14-8v8M8 18h8",
 socket:"M2 6h20v12H2ZM6 6v12M18 6v12",
+nipple:"M2 8h7V5h6v3h7v8h-7v3H9v-3H2ZM5 8v8m14-8v8",
+flange:"M12 2a10 10 0 1 0 0 20a10 10 0 1 0 0-20ZM12 5v.1M12 18.900v.1M5 12h.1M18.900 12h.1",
+plug:"M9 3h6v7h5v11H4V10h5ZM4 14h16M4 17.500h16",
 reduce:"M2 4h5l9 4h6v8h-6l-9 4H2ZM6 4v16m11-12v8",valve:"M2 7l10 5 10-5v10l-10-5-10 5ZM12 12V4M7 4h10",pipe:"M2 8h20v8H2ZM4 8v8M20 8v8"
 };
 
-function itemIcon(x){const p=/エルボ|えるぼ/.test(x.name+x.sheet)?(/45/.test(x.name)?'angle':'elbow'):/チーズ|ティー/.test(x.name+x.sheet)?'tee':/ソケット/.test(x.name+x.sheet)?'socket':/レジューサ|異径/.test(x.name+x.sheet)?'reduce':/バルブ|弁/.test(x.name+x.sheet)?'valve':/配管|直管|鋼管|パイプ/.test(x.name+x.sheet)?'pipe':'box';return materialIcon(p,x.name)}
+function itemIcon(x){const p=/エルボ|えるぼ/.test(x.name+x.sheet)?(/45/.test(x.name)?'angle':'elbow'):/チーズ|ティー/.test(x.name+x.sheet)?'tee':/ソケット/.test(x.name+x.sheet)?'socket':/レジューサ|異径/.test(x.name+x.sheet)?'reduce':/フランジ/.test(x.name)?'flange':/ニップル/.test(x.name)?'nipple':/プラグ|キャップ|ブッシング/.test(x.name)?'plug':/バルブ|弁/.test(x.name+x.sheet)?'valve':/配管|直管|鋼管|パイプ/.test(x.name+x.sheet)?'pipe':'box';return materialIcon(p,x.name)}
 function heading(x){return itemIcon(x)+esc(x.name)+(x.tree?.includes('90°')&&!x.name.includes('90°')?' 90°':'')}
- const v=$('voice'),heard=$('heard'),result=$('result'),listen=$('listen'),byKey=$('speakByKey'),other=$('otherWords'),external=$('externalVoice')
+ const v=$('voice'),heard=$('heard'),result=$('result'),listen=$('listen'),byKey=$('speakByKey'),again=$('speakAgain'),other=$('otherWords'),external=$('externalVoice')
+ const more=$('voiceMore'),help=$('voiceHelp')
+ listen.innerHTML='<i></i><i></i>'+mic
+ // ready 押すのを待つ / listen 聞き取り / busy 文字にする / fail 失敗 / type 文字で入力 / answer 増減以外の返事 / review 確認
+ const mode=m=>{v.dataset.mode=m;v.scrollTop=0}
+ const reviewing=()=>v.dataset.mode==='review'
  const entry=window.StockEntry
  const sdk=()=>field&&!ctx.works?window.liff:window.woff
  const embedded=()=>{try{return !!sdk()?.isInClient?.()}catch{return false}}
@@ -272,7 +295,7 @@ function heading(x){return itemIcon(x)+esc(x.name)+(x.tree?.includes('90°')&&!x
    setTimeout(()=>{if(!dialogs.some(d=>d.open)&&!$('quick').hidden&&siteForVoice()===requestedSite)guard(()=>openVoice(false))},60)
  }
  let recognition=null,watchdog=0,priorSpeech='',listening=false,speechVersion=0,redirecting=false
- const status=t=>$('voiceStatus').textContent=t
+ const status=(t,why='')=>{$('voiceStatus').textContent=t;$('voiceWhy').textContent=why}
  function stopVoice(){
    speechVersion++;clearTimeout(watchdog);localMic?.cancel()
    const r=recognition;recognition=null;listening=false
@@ -280,25 +303,36 @@ function heading(x){return itemIcon(x)+esc(x.name)+(x.tree?.includes('90°')&&!x
      r.onresult=r.onstart=r.onaudiostart=r.onend=r.onerror=r.onnomatch=null
      try{r.abort()}catch{}
    }
-   listen.disabled=false;listen.classList.remove('live')
-   listen.innerHTML=mic+'もう一度話す'
-   heard.readOnly=false;byKey.disabled=false
+   listen.disabled=false;listen.classList.remove('live');listen.setAttribute('aria-label','もう一度話す')
+   heard.readOnly=false
  }
- const showAlt=()=>external.hidden=!embedded()||typeof sdk()?.openWindow!=='function'
- function keyboard(reason,focus=false){
-   stopVoice()
-   if(/許可|拒否/.test(reason))assist.open=true
-   reviewLayout(false)
+ const denied=()=>permission?.state==='denied'
+ const canSpeak=()=>!denied()&&!!(Speech()||localMic?.enabled())
+ const canOpen=()=>embedded()&&typeof sdk()?.openWindow==='function'
+ // 話せない理由と、次に押す物だけを出す。ほかの方法は「マイクが使えない時」に畳む。
+ function fail(title,why='',retry=true){
+   stopVoice();result.replaceChildren()
+   const speak=retry&&canSpeak()
    const restore=!heard.value.trim()&&priorSpeech?priorSpeech:'';priorSpeech=''
-   listen.hidden=(!Speech()&&!localMic?.enabled())||permission?.state==='denied';showSetup(true)
-   byKey.textContent='キーボードを開く'
-   showAlt()
-   status(reason+' キーボードのマイクでも話せます。')
-   if(focus){heard.focus();heard.setSelectionRange(heard.value.length,heard.value.length)}
-   voiceChoices()
-   if(restore&&!heard.value)alternatives([restore])
+   setupMic.hidden=!localMic?.capable()||localMic.enabled()||denied()
+   external.hidden=!canOpen()
+   resetMic.hidden=!localMic?.enabled()
+   again.textContent='もう一度話す';again.hidden=!speak
+   help.append(...(speak?[]:!setupMic.hidden?[setupMic]:!external.hidden?[external]:[]))
+   if(speak||help.firstChild!==setupMic)more.lastElementChild.prepend(setupMic)
+   if(help.firstChild!==external)$('micTip').before(external)
+   explainMic();more.open=false
+   status(title,why);mode('fail')
+   alternatives(restore?[restore]:[])
  }
- byKey.onclick=()=>{cue('press');if(v.classList.contains('hasReview')){v.classList.add('typingVoice');heard.after(result);heard.focus();heard.setSelectionRange(heard.value.length,heard.value.length);status('元の文を修正できます。入力すると、選んだ内容を置き換えます。');return}keyboard('',true)}
+ function typing(focus=true){
+   stopVoice();result.replaceChildren();alternatives([])
+   again.textContent='声で入力';again.hidden=!canSpeak()
+   status('');mode('type')
+   if(focus){heard.focus();heard.setSelectionRange(heard.value.length,heard.value.length)}
+ }
+ byKey.onclick=()=>{if(saving)return;cue('press');typing()}
+ again.onclick=()=>{if(saving)return;cue('press');startVoice()}
  external.onclick=async()=>{
    if(redirecting||saving)return
    const base=field?new URL(ctx.works?'/works/':'/',location.origin):new URL('./',location.href)
@@ -307,16 +341,16 @@ function heading(x){return itemIcon(x)+esc(x.name)+(x.tree?.includes('90°')&&!x
    stopVoice();redirecting=true;external.disabled=true
    try{
      await sdk().openWindow({url:base.href,external:true})
-     status('移動先で「話す」を押してください。初回はログインが必要な場合があります。')
+     status('開いた画面で続けてください','初回はログインが必要な場合があります。')
    }catch{
-     status('ブラウザを開けませんでした。入力欄を押してキーボードのマイクを使ってください。')
+     fail('ブラウザを開けませんでした','',false)
    }finally{redirecting=false;external.disabled=false}
  }
  function alternatives(texts){
    other.replaceChildren();other.hidden=true
    for(const text of [...new Set(texts)].slice(0,3)){
      if(!text||text===heard.value)continue
-     if(!other.childElementCount){other.hidden=false;other.append('ほかの聞き取り候補')}
+     if(!other.childElementCount){other.hidden=false;other.append('こちらですか？')}
      const button=document.createElement('button');button.type='button';button.textContent=text
      button.onclick=()=>{heard.value=text;other.hidden=true;cue('select');voiceChoices()}
      other.append(button)
@@ -326,32 +360,17 @@ function heading(x){return itemIcon(x)+esc(x.name)+(x.tree?.includes('90°')&&!x
  const prefKey='stock.speech.keyboard.v1'
  let preferKeys=false,permission=null
  try{preferKeys=localStorage.getItem(prefKey)==='1'}catch{}
- const assist=document.createElement('details')
- assist.id='micHelp'
- assist.innerHTML='<summary>毎回マイクの許可が出るとき</summary><p></p><label><input type="checkbox">次回からキーボードで入力する</label><small>キーボードのマイクでも話せます。チェックを外すと元に戻ります。</small>'
- const pickKeys=assist.querySelector('input')
- external.after(assist)
- assist.ontoggle=()=>{if(v.open&&!v.classList.contains('partPhoto')&&!v.classList.contains('hasReview')){
-   if(assist.open)showAlt()
-   else if(recognition||localMic?.active())external.hidden=true
- }}
+ const pickKeys=$('preferKeys')
  function rememberKeys(on){
-   preferKeys=pickKeys.checked=on
-   try{if(on)localStorage.setItem(prefKey,'1');else localStorage.removeItem(prefKey)}
-   catch{assist.querySelector('small').textContent='この画面を閉じるまで有効です。'}
+   preferKeys=pickKeys.checked=on;v.classList.toggle('keys',on)
+   try{if(on)localStorage.setItem(prefKey,'1');else localStorage.removeItem(prefKey)}catch{}
  }
- pickKeys.checked=preferKeys
- pickKeys.onchange=()=>{
-   rememberKeys(pickKeys.checked)
-   if(preferKeys)keyboard('次回もキーボードを開きます。',true)
-   else status('次回はマイクを使う設定に戻しました。')
- }
+ pickKeys.checked=preferKeys;v.classList.toggle('keys',preferKeys)
+ pickKeys.onchange=()=>rememberKeys(pickKeys.checked)
+ const micSetting=()=>/iP(hone|ad|od)/.test(navigator.userAgent)||navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1
+   ?'Safariのページメニュー → Webサイトの設定 → マイク →「許可」':'ブラウザのサイトの設定 → マイク →「許可」'
  function explainMic(){
-   const ios=/iP(hone|ad|od)/.test(navigator.userAgent)||navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1
-   const tip=ios?'Safariでこのページを開き、ページメニュー → Webサイトの設定 → マイク → 許可。':'Chromeでは「サイトへのアクセス時は許可」を選びます。'
-   const outside=embedded()&&typeof sdk()?.openWindow==='function'
-   const app=field&&!ctx.works?'LINE':'LINE WORKS'
-   assist.querySelector('p').textContent=(outside?app+'内で許可が残らない場合は、ブラウザを開いてください。':'')+tip+' 保存できない場合は、下の方法も使えます。'
+   $('micTip').textContent='毎回「許可」が出る時は、'+micSetting()+'にします。'
  }
  // マイクを起動せず、ブラウザが現在の状態を提供する場合だけ参照。
  async function checkMic(){
@@ -359,75 +378,70 @@ function heading(x){return itemIcon(x)+esc(x.name)+(x.tree?.includes('90°')&&!x
  }
  checkMic()
  window.addEventListener('pageshow',checkMic)
- const micStatus=()=>permission?.state==='granted'?'マイクを準備中です。':'マイクを準備中です。許可を求められたら「許可」を押してください。'
+ const micStatus=()=>permission?.state==='prompt'?'「許可」を押してください':'準備中…'
  const localMic=window.StockDeviceMic
- const setupMic=$('deviceVoice'),resetMic=$('resetVoice'),memo=$('voiceModel')
- function showSetup(value){
-   const ready=localMic?.enabled()
-   setupMic.hidden=!(value&&localMic?.capable()&&!ready)||permission?.state==='denied'||preferKeys
-   memo.hidden=setupMic.hidden
-   resetMic.hidden=!ready||localMic?.active()
+ const setupMic=$('deviceVoice'),resetMic=$('resetVoice')
+ function refused(){fail('マイクが使えません',micSetting()+'にしてください。',false)}
+ function waiting(){
+   result.replaceChildren();alternatives([])
+   v.classList.remove('hasWords');heard.readOnly=true;heard.value=''
+   listen.setAttribute('aria-label','聞き取りを終える')
+   status(micStatus());mode('listen')
  }
  function startLocal(){
-   if(!v.open||v.classList.contains('partPhoto')||saving||!localMic?.capable())return
-   if(permission?.state==='denied'){assist.open=true;keyboard('マイクが拒否されています。サイトの設定を確認してください。',true);return}
-   stopVoice();reviewLayout(false);priorSpeech=heard.value;alternatives([])
+   if(!v.open||saving||!localMic?.capable())return
+   if(denied()){refused();return}
+   stopVoice();priorSpeech=heard.value
    const epoch=++speechVersion
    const ok=()=>v.open&&epoch===speechVersion
-   setupMic.hidden=memo.hidden=resetMic.hidden=external.hidden=true
-   listen.hidden=false;listen.classList.add('live');listen.textContent='■ 停止'
-   byKey.textContent='キーボードを使う'
+   waiting()
    listen.onclick=()=>{if(localMic.active()){localMic.finish();cue('press')}else startVoice()}
-   result.replaceChildren();heard.readOnly=true;heard.value=''
    let busy=false,recording=false
    localMic.record({
      starting(){if(ok())status(micStatus())},
-     live(){recording=true;if(ok())status('端末で聞き取り中です。品名・サイズ・個数・操作を話してください。')},
-     busy(message){if(ok()){busy=true;listen.disabled=true;listen.classList.remove('live');listen.textContent='確認中…';status(message)}},
+     live(){recording=true;if(ok()){listen.classList.add('live');status('話してください')}},
+     busy(){if(ok()){busy=true;listen.disabled=true;listen.classList.remove('live');status('確認中…');mode('busy')}},
      progress(mb){
        if(!ok())return
-       status(mb?(busy?'録音済み。':recording?'聞き取り中。':'マイク準備中。')+'日本語の認識を準備中（'+mb+' MB）':busy?'文字にしています…':'この端末で聞き取り中です。')
+       $('voiceWhy').textContent=mb?'日本語の聞き取りを準備中　'+mb+'MB':''
      },
-     failed(reason){if(ok())keyboard(reason,true)},
+     failed(reason){if(ok())fail('聞き取れませんでした',reason)},
      done(text){
        if(!ok())return
-       stopVoice();priorSpeech='';heard.value=text;showSetup(false)
-       status('端末内で聞き取りました。タップして修正できます。');voiceChoices()
+       stopVoice();priorSpeech='';heard.value=text;voiceChoices()
      }
    })
  }
  setupMic.onclick=()=>{cue('press');startLocal()}
- resetMic.onclick=()=>{localMic.reset();showSetup(false);cue('back');keyboard('端末内の認識を解除しました。',true)}
+ resetMic.onclick=()=>{localMic.reset();cue('back');fail('標準の音声入力に戻しました')}
  function startVoice(){
-   if(!v.open||v.classList.contains('partPhoto')||recognition||saving||localMic?.active())return
-   if(permission?.state==='denied'){assist.open=true;keyboard('マイクが拒否されています。サイトの設定を確認してください。',true);return}
-   reviewLayout(false)
+   if(!v.open||recognition||saving||localMic?.active())return
+   if(denied()){refused();return}
    if(localMic?.enabled()){startLocal();return}
-   showSetup(false)
    const Engine=Speech()
-   priorSpeech=heard.value;alternatives([])
-   if(!Engine){keyboard('標準の音声入力が使えません。',!localMic?.capable());return}
-   listen.hidden=false;external.hidden=true
-   byKey.textContent='キーボードを使う'
+   if(!Engine){fail('ここでは標準の音声入力が使えません','',false);return}
+   priorSpeech=heard.value
    let r,ending=false,alternates=[]
    const epoch=++speechVersion
    const current=()=>epoch===speechVersion&&r===recognition&&v.open
    const after=(delay,fn)=>{clearTimeout(watchdog);watchdog=setTimeout(()=>{if(current())fn()},delay)}
    const done=()=>{
      if(!current())return
-     if(!heard.value.trim()){keyboard('声を聞き取れませんでした。「もう一度話す」でやり直せます。');return}
-     stopVoice();priorSpeech='';status('聞き取り結果はタップして直せます。');voiceChoices();alternatives(alternates)
+     if(!heard.value.trim()){fail('聞き取れませんでした');return}
+     stopVoice();priorSpeech='';voiceChoices()
+     // 品名かサイズが決まらない時だけ、ほかの聞き取り候補を見せる。
+     if(!reviewing()||v.dataset.need)alternatives(alternates)
    }
    function finish(){
      if(!current()||ending)return
-     ending=true;listen.disabled=true;listen.textContent='確認中…'
-     listen.classList.remove('live');status('聞き取った内容を確認しています。')
+     ending=true;listen.disabled=true
+     listen.classList.remove('live');if(!heard.value.trim())status('確認中…');mode('busy')
      after(2400,done)
      try{r.stop()}catch{done()}
    }
    const live=()=>{
      if(!current()||ending||listening)return
-     listening=true;status('聞き取り中です。品名、サイズ、個数、操作を話してください。')
+     listening=true;listen.classList.add('live');status('話してください')
      after(20000,finish)
    }
    try{
@@ -440,42 +454,45 @@ function heading(x){return itemIcon(x)+esc(x.name)+(x.tree?.includes('90°')&&!x
        const parts=Array.from(e.results)
        const option=i=>parts.map(p=>(p[i]||p[0])?.transcript||'').join('').trim().slice(0,160)
        const text=option(0)
-       if(text){heard.value=text;alternates=[1,2,3].map(option)}
+       if(text){heard.value=text;v.classList.add('hasWords');status(text);alternates=[1,2,3].map(option)}
        if(text&&parts.every(p=>p.isFinal!==false))done()
      }
      r.onerror=e=>{
        if(!current())return
-       const reason={'not-allowed':'端末の設定でマイクの使用を許可してください。','service-not-allowed':'ここでは音声認識を使えません。','audio-capture':'ほかのアプリがマイクを使用していないか確認してください。','network':'音声認識に接続できませんでした。','no-speech':'声が聞こえませんでした。','language-not-supported':'日本語の認識に対応していません。'}
-       if(ending&&heard.value.trim())done()
-       else keyboard(reason[e.error]||'聞き取りが止まりました。')
+       if(ending&&heard.value.trim()){done();return}
+       if(e.error==='not-allowed'){refused();return}
+       const reason={'service-not-allowed':'ここでは標準の音声入力が使えません','audio-capture':'ほかのアプリがマイクを使っていないか確かめてください。','network':'電波の良い所でもう一度お試しください。','language-not-supported':'日本語の聞き取りに対応していません。'}[e.error]||''
+       if(e.error==='service-not-allowed')fail(reason,'',false)
+       else fail('聞き取れませんでした',reason,e.error!=='language-not-supported')
      }
      r.onnomatch=r.onend=done
-     heard.value='';heard.readOnly=true;result.replaceChildren()
-     listen.classList.add('live');listen.textContent='■ 停止'
-     status(micStatus())
-     after(11000,()=>keyboard('マイクが起動しませんでした。'))
+     waiting()
+     after(11000,()=>fail('マイクが動きませんでした'))
      listen.onclick=()=>{if(recognition){finish();cue('press')}else{cue('press');startVoice()}}
      r.start()
-   }catch{keyboard('マイクを開始できませんでした。',true)}
+   }catch{fail('マイクが動きませんでした')}
  }
+ const noticeKey='stock.speech.notice.v1'
  function openVoice(start=true){
-   explainMic();assist.open=preferKeys
-   stopVoice();priorSpeech='';heard.value='';result.replaceChildren();alternatives([])
-   listen.hidden=false;external.hidden=true;$('samples').open=false;byKey.textContent='キーボードを使う'
-   listen.parentElement.before(setupMic.parentElement)
-   reviewLayout(false);open('voice');showSetup(false)
-   if(start&&preferKeys)keyboard('キーボードで入力できます。',true)
-   else if(start||!Speech()&&!localMic?.enabled())startVoice()
-   else{listen.innerHTML=mic+'話す';status('「話す」を押して、品名・サイズ・個数・操作を話してください。')}
+   stopVoice();priorSpeech='';heard.value='';result.replaceChildren();alternatives([]);help.replaceChildren()
+   more.lastElementChild.prepend(setupMic);$('micTip').before(external);v.classList.remove('hasWords')
+   let seen=false
+   try{seen=localStorage.getItem(noticeKey)==='1';localStorage.setItem(noticeKey,'1')}catch{}
+   $('voiceNotice').hidden=seen||preferKeys||!canSpeak()
+   open('voice')
+   if(start&&preferKeys)typing()
+   else if(start||!canSpeak())startVoice()
+   else{status('押して話してください');listen.setAttribute('aria-label','話す');mode('ready')}
  }
  v.onclose=()=>{if(!v.open){stopVoice();heard.value='';priorSpeech='';result.replaceChildren();alternatives([])}}
  document.addEventListener('visibilitychange',()=>{
-   if(document.hidden&&(recognition||localMic?.active()))keyboard('画面を離れたため聞き取りを止めました。')
+   if(document.hidden&&(recognition||localMic?.active()))fail('聞き取りを止めました')
  })
  window.addEventListener('pagehide',stopVoice)
  $('talk').onclick=()=>guard(()=>openVoice())
- heard.oninput=()=>{if(!heard.value.trim())priorSpeech='';if(!recognition&&!localMic?.active()&&!saving){alternatives([]);voiceChoices()}}
- heard.onkeydown=e=>{if(e.key==='Enter'&&!e.isComposing&&!saving){e.preventDefault();heard.blur();if(v.classList.contains('hasReview'))reviewLayout(true);else voiceChoices()}}
+ heard.oninput=()=>{if(!heard.value.trim())priorSpeech=''}
+ heard.onkeydown=e=>{if(e.key==='Enter'&&!e.isComposing){e.preventDefault();$('typedNext').click()}}
+ $('typedNext').onclick=()=>{if(saving||v.dataset.mode!=='type')return;heard.blur();cue('press');voiceChoices()}
  listen.onclick=()=>{cue('press');startVoice()}
  function offer(label,fn,style='outline'){
    const b=document.createElement('button');b.type='button';b.className='wide '+style
@@ -507,36 +524,33 @@ function heading(x){return itemIcon(x)+esc(x.name)+(x.tree?.includes('90°')&&!x
      n:q.qty>0&&q.qty<=50?q.qty:0,dir:q.action==='in'?1:q.action==='out'?-1:0}
    let state={...initial}
    const here=siteForVoice(),original=heard.value
-   let changed=false,tab='',sequence=0,dispose=false,lastChoice=null
+   let allNames=false,changed=false,tab='',sequence=0,dispose=false,lastChoice=null
+   const verb=()=>state.dir<0?'持ち出す':'補充する'
    const editor=document.createElement('div')
    editor.id='voiceEdit'
    editor.innerHTML=
-     '<div class="vTools"><p class="vHint">違うところをタップして直せます</p><button type="button" id="vReset" hidden>聞き取り時に戻す</button></div>'+
-     '<div class="vPair">'+
-       '<button id="vName" type="button" aria-controls="vOptions"><small>品名</small><strong></strong></button>'+
-       '<button id="vSize" type="button" aria-controls="vOptions"><small>サイズ</small><strong></strong></button>'+
-     '</div>'+
+     '<button id="vWhat" type="button" aria-controls="vOptions"><span class="vIcon"></span><strong></strong>'+
+       '<svg class="pen" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M4 20l1-4L16 5l3 3L8 19z"/></svg></button>'+
+     '<p class="vHint" hidden></p>'+
      '<div id="vOptions" hidden></div>'+
-     '<div id="vMode" role="group" aria-label="操作"><button id="vOut" type="button">持ち出し</button><button id="vIn" type="button">補充</button></div>'+
      '<div id="vSteps" role="group" aria-label="個数">'+
        '<button type="button" id="vLess" aria-label="1個減らす">−</button>'+
        '<button id="vQty" type="button" aria-controls="vNumbers"></button>'+
        '<button type="button" id="vMore" aria-label="1個増やす">＋</button>'+
      '</div>'+
      '<div id="vNumbers" hidden></div>'+
+     '<div id="vMode" role="group" aria-label="操作"><button id="vOut" type="button">持ち出し</button><button id="vIn" type="button">補充</button></div>'+
      '<div id="vEffect" role="status"></div>'+
      '<div id="vSend"></div><div id="vError" class="issue" role="alert"></div>'
    result.replaceChildren(editor)
-   v.classList.add('hasReview')
    const current=()=>editor.isConnected&&v.open&&!saving&&!dispose&&!recognition&&!localMic?.active()
    const group=()=>grouped.get(state.key)||[]
    const material=()=>group().find(x=>x.id===state.id)
    const missing=()=>!state.key?'name':!material()?'size':!state.n?'qty':''
    const ui={}
    for(const el of editor.querySelectorAll('[id]'))ui[el.id]=el
-   const {vName,vSize,vQty,vLess,vMore,vOut,vIn,vOptions,vNumbers,vEffect,vSend,vError,vReset}=ui
-   const trigger={name:vName,size:vSize,qty:vQty}
-   if(!original.trim())vReset.textContent='最初から選び直す'
+   const {vWhat,vQty,vLess,vMore,vOut,vIn,vOptions,vNumbers,vEffect,vSend,vError,vMode}=ui
+   const trigger={name:vWhat,size:vWhat,qty:vQty}
    const marks=(b,on)=>b.setAttribute('aria-pressed',String(on))
    function option(host,text,fn,pressed){
      const b=document.createElement('button');b.type='button';b.textContent=text
@@ -551,6 +565,8 @@ function heading(x){return itemIcon(x)+esc(x.name)+(x.tree?.includes('90°')&&!x
    const caption=(host,t)=>{
      const p=document.createElement('p');p.textContent=t;host.append(p)
    }
+   // 決まらなかった時だけ、聞こえた言葉を見せる。
+   function said(){const p=document.createElement('p');p.className='vSaid';p.textContent='「'+original.trim()+'」';vOptions.append(p)}
    function showTab(k){
      if(!current())return
      heard.blur()
@@ -569,13 +585,16 @@ function heading(x){return itemIcon(x)+esc(x.name)+(x.tree?.includes('90°')&&!x
      if(viaKeyboard&&backTo)backTo.focus({preventScroll:true})
    }
    function listNames(){
-     caption(vOptions,'品名を選んでください')
+     caption(vOptions,'どれですか？')
+     if(original.trim())said()
      const panel=document.createElement('div');panel.className='editChoices names';vOptions.append(panel)
      const close=s=>entry.nameKey(s).replace(/白$/,'')
      const relevant=first.filter(x=>q.references?.has(idOf(x)))
      const near=first.filter(x=>close(x.name).length>1&&close(q.name).includes(close(x.name)))
      const exists=first.filter(x=>grouped.get(idOf(x)).some(y=>y.qty>0))
-     const ordered=[...new Set([...matches,...relevant,...near,...exists,...first])]
+     const likely=[...new Set([...matches,...relevant,...near,...exists])]
+     const ordered=allNames||!likely.length?[...new Set([...likely,...first])]:likely
+     if(ordered.length<first.length)option(vOptions,'ほかの品名も見る',()=>{allNames=true;draw()}).className='vOther'
      for(const m of ordered){
        const key=idOf(m)
        option(panel,label(m),()=>select('name',()=>{
@@ -586,7 +605,8 @@ function heading(x){return itemIcon(x)+esc(x.name)+(x.tree?.includes('90°')&&!x
      }
    }
    function listSizes(){
-     caption(vOptions,q.unclearSize&&!state.id?'サイズが曖昧です。正しいサイズを選んでください。':'サイズを選んでください')
+     caption(vOptions,label(group()[0])+'のサイズは？')
+     if(!state.id&&original.trim())said()
      const panel=document.createElement('div');panel.className='editChoices sizes';vOptions.append(panel)
      if(!q.size&&state.n&&group().some(x=>entry.specKey(x.spec)===state.n+'A')){
        const old=state.n
@@ -600,9 +620,10 @@ function heading(x){return itemIcon(x)+esc(x.name)+(x.tree?.includes('90°')&&!x
      for(const x of group()){
        const b=option(panel,x.spec||'規格なし',()=>select('size',()=>{state.id=x.id;state.size=x.spec}),x.id===state.id)
        const small=document.createElement('small')
-       small.textContent=(x.virtual?'定番・0':'残り'+x.qty)+x.unit
+       small.textContent='残り'+x.qty+x.unit
        b.append(small);b.setAttribute('aria-label',(x.spec||'規格なし')+'を選ぶ（残り'+x.qty+'個）')
      }
+     option(vOptions,'品名を変える',()=>{tab='name';draw()}).className='vOther'
    }
    function listCounts(){
      caption(vNumbers,'何個ですか？')
@@ -622,8 +643,10 @@ function heading(x){return itemIcon(x)+esc(x.name)+(x.tree?.includes('90°')&&!x
    }
    function saveButton(x,d){
      const btn=document.createElement('button');btn.type='button'
-     btn.id='voiceOK';btn.textContent='OK・確定する'
-     btn.setAttribute('aria-describedby','vEffect')
+     btn.id='voiceOK';btn.className=d<0?'':'in'
+     const unit=x.unit||'個'
+     btn.innerHTML=esc(state.n+unit+' '+verb())+'<small>'+'残り '+esc(x.qty+' → '+(x.qty+d)+unit)+'</small>'
+     const face=btn.innerHTML
      const snapshot={id:x.id,sheet:x.sheet,name:x.name,spec:x.spec,qty:x.qty}
      const round=sequence
      btn.onclick=async e=>{
@@ -647,7 +670,7 @@ function heading(x){return itemIcon(x)+esc(x.name)+(x.tree?.includes('90°')&&!x
          }
        }finally{
          saving=false;delete v.dataset.saving
-         controls.forEach(b=>b.disabled=false);btn.textContent='OK・確定する'
+         controls.forEach(b=>b.disabled=false);btn.innerHTML=face
        }
      }
      vSend.append(btn)
@@ -656,51 +679,33 @@ function heading(x){return itemIcon(x)+esc(x.name)+(x.tree?.includes('90°')&&!x
      sequence++
      vSend.replaceChildren();vError.textContent='';vEffect.replaceChildren()
      const m=group()[0],x=material(),u=x?.unit||m?.unit||'個'
-     for(const k of Object.keys(trigger))trigger[k].setAttribute('aria-expanded',String(tab===k))
-     for(const [button,value] of [[vName,m?label(m):'選ぶ'],[vSize,x?x.spec||'規格なし':'選ぶ']]){
-       button.querySelector('strong').textContent=value
-     }
-     vName.setAttribute('aria-label','品名を変更　'+(m?label(m):'未選択'))
-     vSize.setAttribute('aria-label','サイズを変更　'+(x?x.spec||'規格なし':'未選択'))
+     v.dataset.need=!state.key||!x?'1':'';editor.dataset.tab=tab
+     editor.querySelector('.vIcon').innerHTML=m?itemIcon(m):''
+     vWhat.setAttribute('aria-expanded',String(tab==='name'||tab==='size'));vQty.setAttribute('aria-expanded',String(tab==='qty'))
+     const title=m?label(m)+(x?' '+(x.spec||'規格なし'):''):'品名を選ぶ'
+     vWhat.querySelector('strong').textContent=title;vWhat.setAttribute('aria-label','品名とサイズを変更　'+title)
      vQty.setAttribute('aria-label','個数を変更　'+(state.n?state.n+u:'未選択'))
-     vQty.classList.toggle('blank',!state.n);vQty.textContent=state.n?state.n+u:'個数を選ぶ'
+     vQty.classList.toggle('blank',!state.n);vQty.innerHTML=state.n?state.n+'<small>'+esc(u)+'</small>':'何個？'
      vLess.disabled=state.n<=1;vMore.disabled=state.n>=50
-     vLess.setAttribute('aria-disabled',String(vLess.disabled));vMore.setAttribute('aria-disabled',String(vMore.disabled))
      marks(vOut,state.dir===-1);marks(vIn,state.dir===1)
-     vReset.hidden=!changed
-     editor.querySelector('.vHint').style.visibility=changed?'hidden':'visible'
      for(const b of result.querySelectorAll(':scope > button'))b.hidden=changed||state.dir!==initial.dir
-     if((changed||tab)&&v.classList.contains('typingVoice')&&document.activeElement!==heard)reviewLayout(true)
+     // 品名かサイズが違う時だけ、話し直せるようにする。
+     again.hidden=!canSpeak()||tab!=='name'&&tab!=='size'
      vOptions.replaceChildren();vNumbers.replaceChildren()
      vOptions.hidden=tab!=='name'&&tab!=='size';vNumbers.hidden=tab!=='qty'
      if(tab==='name')listNames()
      if(tab==='size')listSizes()
      if(tab==='qty')listCounts()
+     if(tab)return
      const d=state.dir*state.n
-     const issue=!x?'':!state.dir?'持ち出しと補充のどちらですか？':!state.n?'個数を選んでください。':
-       x.qty+d<0?'残り'+x.qty+'個です。'+state.n+'個の持ち出しはできません。':x.qty+d>9999?'在庫の上限は9999個です。':''
-     vEffect.classList.toggle('vWarn',!!issue&&!!d)
-     if(x&&issue&&d){
-       const info=document.createElement('span'),gap=document.createElement('strong')
-       info.textContent='残り'+x.qty+u
-       gap.textContent=d<0?(-(x.qty+d))+u+'不足':(x.qty+d-9999)+u+'超過'
-       vEffect.append(info,gap)
-       if(!tab){
-         const note=document.createElement('div');note.className='vBlocked'
-         note.textContent=d<0?(x.qty?'持ち出せるのは'+x.qty+u+'までです':'在庫がないため持ち出せません'):'在庫の上限は9999個です'
-         vSend.append(note)
-       }
-     }else if(x&&!issue){
-       const badge=document.createElement('span'),total=document.createElement('strong')
-       badge.textContent=(d>0?'補充':'持ち出し')+' '+state.n+u
-       total.textContent=x.qty+' → '+(x.qty+d)+u
-       vEffect.append(badge,total)
-       if(!tab)saveButton(x,d)
-     }else if(issue)vEffect.textContent=issue
-     else if(!tab)vEffect.textContent=state.key?'サイズを選んでください。':'品名を選んでください。'
-     if(x?.virtual)caption(vEffect,'補充を確定すると、この定番品を登録します。')
+     vMode.classList.toggle('ask',!!x&&!state.dir)
+     const issue=!state.key?'品名を選んでください':!x?'サイズを選んでください':!state.dir?'持ち出しですか？ 補充ですか？':!state.n?'何個ですか？':
+       x.qty+d<0?(x.qty?'残り'+x.qty+u+'です':'在庫がありません'):x.qty+d>9999?'入れられるのは9999個までです':''
+     if(!issue)saveButton(x,d)
+     else if(d&&x){const b=document.createElement('div');b.className='vBlocked';b.textContent=issue;vSend.append(b)}
+     else vEffect.textContent=issue
    }
-   for(const [k,b] of Object.entries(trigger))b.onclick=()=>showTab(k)
+   vWhat.onclick=()=>showTab('size');vQty.onclick=()=>showTab('qty')
    for(const [b,d] of [[vOut,-1],[vIn,1]])b.onclick=()=>{
      if(!current())return
      heard.blur()
@@ -715,37 +720,18 @@ function heading(x){return itemIcon(x)+esc(x.name)+(x.tree?.includes('90°')&&!x
      state.n=n;changed=true;cue('count')
      tab=missing();draw()
    }
-   vReset.onclick=()=>{
-     if(!current())return
-     state={...initial};changed=false;cue('back');tab=missing();draw()
-   }
+   function hint(t){const h=editor.querySelector('.vHint');h.textContent=t;h.hidden=!t}
    if(q.fromPhoto){
      const sizeHint=q.tagSize&&group().some(x=>entry.specKey(x.spec)===q.tagSize)?'サイズ候補 '+q.tagSize+'。':''
-     editor.querySelector('.vHint').textContent=sizeHint+'品名とサイズを確認し、個数と操作を選んでください。'
+     hint(sizeHint+'品名とサイズを確かめてください')
    }
    const fixes=(q.fixes||[]).filter(f=>!f.includes('未選択'))
-   if(fixes.length)editor.querySelector('.vHint').textContent=fixes.join('、')+'として表示。違うところをタップできます。'
+   if(fixes.length)hint(fixes.join('、')+'として表示しています')
    tab=missing();draw()
  }
- function reviewLayout(active){
-   v.classList.toggle('hasReview',active)
-   const typing=active&&document.activeElement===heard
-   v.classList.toggle('typingVoice',typing)
-   if(active){
-     if(!typing){
-       if(result.nextElementSibling!==listen.parentElement)listen.parentElement.before(result)
-       if(setupMic.parentElement.previousElementSibling!==listen.parentElement)listen.parentElement.after(setupMic.parentElement)
-     }
-     if(typing&&heard.nextElementSibling!==result)heard.after(result)
-     byKey.textContent='文字で直す'
-     if(!typing)v.scrollTop=0
-   }else{
-     if(heard.nextElementSibling!==result)heard.after(result)
-     byKey.textContent='キーボードを使う'
-   }
- }
  function beginEdits(q){
-   reviewLayout(true);voiceCard(q)
+   again.textContent='話し直す'
+   status('');mode('review');voiceCard(q)
  }
  function manualOption(q={},title='タップで入力する'){
    const b=document.createElement('button')
@@ -757,20 +743,18 @@ function heading(x){return itemIcon(x)+esc(x.name)+(x.tree?.includes('90°')&&!x
    result.append(b)
  }
  function voiceChoices(){
-   result.replaceChildren()
+   result.replaceChildren();alternatives([])
    const text=heard.value.trim()
-   const recovery=setupMic.parentElement
-   if(text){if(recovery.previousElementSibling!==result)result.after(recovery)}
-   else if(recovery.nextElementSibling!==listen.parentElement)listen.parentElement.before(recovery)
    if(saving||recognition||localMic?.active())return
-   if(!text){reviewLayout(false);manualOption();return}
+   if(!text){beginEdits({});return}
    const pool=ctx.items(),q=entry.understand(text,pool)
    entry.directory.voice(q,text,pool)
    const {action,rows,name,size,qty}=q
    const desc=x=>(entry.equivalent(ctx.label(x.sheet),x.name)?'':ctx.label(x.sheet)+' ／ ')+x.name+' '+x.spec
    // 在庫照会・削除・相談から直接増減へ進めない。
    if(action==='support'||action==='stop'||action==='new'||action==='remove'||action==='find'&&(q.query||!qty&&!q.fixes?.length&&!q.unclearSize)){
-     reviewLayout(false)
+     again.textContent='話し直す';again.hidden=!canSpeak()
+     status('「'+text+'」');mode('answer')
      if(action==='support')return offer('質問する',()=>openSupport(text),'primary')
      if(action==='stop'){tip(q.message);manualOption({},'タップで入力し直す');return}
      if(action==='new')return offer('＋ 新しい資材を足す',()=>draft(),'primary')
@@ -783,8 +767,8 @@ function heading(x){return itemIcon(x)+esc(x.name)+(x.tree?.includes('90°')&&!x
      if(!q.query)manualOption(q,'品名・サイズ・個数をタップで選ぶ')
      for(const x of rows)offer(desc(x)+'　残り '+x.qty+'個',()=>ctx.search(x))
      if(!rows.length){
-       tip('登録済みの資材が見つかりません。聞き取り結果を確認してください。')
-       if(name&&!q.query)offer('＋ '+name+' '+size+' を新しく登録',()=>draft(null,size,'',name))
+       tip('見つかりませんでした')
+       if(name&&size&&!q.query)offer('＋ '+name+' '+size+' を新しく登録',()=>draft(null,size,'',name))
      }
      return
    }
@@ -830,23 +814,6 @@ function heading(x){return itemIcon(x)+esc(x.name)+(x.tree?.includes('90°')&&!x
  .tag .row .qty.z{color:#546f89}
  .tag .row .qty .n{font-variant-numeric:tabular-nums}
  .tag .row .qty:has(.n[data-wide]){font-size:17px}
- #voice .speechActions{display:flex;align-items:center;justify-content:center;gap:8px;margin:13px 0}
- #voice #listen,#voice #speakByKey{margin:0;min-width:0;min-height:48px;padding:10px 14px;border-radius:25px;font-size:15px;line-height:1.3}
- #voice #listen{flex:1.1}
- #voice #speakByKey{font-size:14px;flex:1}
- #voice #speakByKey:only-child,#voice #listen[hidden]+#speakByKey{font-size:16px;color:#fff;background:#076d5a;border-color:#076d5a}
- #voiceStatus{font-size:14px;line-height:1.55;text-align:left}
- #voice #heard:focus{outline:2px solid #2571bd;outline-offset:1px}
- #voice #result:empty{margin:0 0 10px}
- #voice #result p{margin:7px 0;color:#435c75;line-height:1.55}
- #voice #result button{overflow-wrap:anywhere;min-height:46px;line-height:1.5}
-
- #voice #result .issue:empty{display:none}
- #voice #otherWords{padding:10px 0;color:#536679;font-size:14px}
- #voice #otherWords button{width:100%;margin:5px 0 0}
- #samples summary{padding:12px 0;cursor:pointer;font-weight:650;color:#205c93;font-size:14px}
- #samples p{font-size:14px;line-height:1.7;margin:0}
- #voice #externalVoice{color:#135ba1}
  #confirm .cfl{max-height:40vh;max-height:40dvh;overflow:auto}
  .empty #seeAll{display:block;margin:14px auto 0;padding:12px 20px;font:inherit;font-weight:700;border:1px solid #b4cce5;color:#185ca4;background:white;border-radius:13px}
  @media(max-width:370px){
@@ -856,86 +823,107 @@ function heading(x){return itemIcon(x)+esc(x.name)+(x.tree?.includes('90°')&&!x
    header .titleRow #sndOpen:not([hidden]){width:38px;height:38px}
    header .titleRow #infoOpen:not([hidden]){min-width:38px}
    .tag .row .sampleSpec{font-size:14px}
-   #voice #listen,#voice #speakByKey{padding:9px 6px;font-size:14px}
  }
- @media(prefers-reduced-motion:reduce){#listen.live{animation:none}.tag.enter{animation:none}}
- #voice{overscroll-behavior:contain;scroll-padding:64px 0 22px}
- #voice .top{position:sticky;top:-16px;z-index:2;padding-block:4px;background:white;margin:0 0 5px}
- #voice .top .close{width:44px;height:44px}
- #voice .place{line-break:strict;text-wrap:balance}
- #voice .speechActions{margin:9px 0}
- #voice #voiceStatus{margin:6px 0 10px}
- #voice #voiceStatus:empty,#voice [hidden]{display:none!important}
- #voice #result{margin:8px 0}
- #voice .recovery{margin:6px 0}
- #voice.hasReview:not(.typingVoice) #heard,#voice.hasReview:not(.typingVoice) #voiceStatus{display:none}
- #voice.hasReview #listen,#voice.hasReview #speakByKey,#voice.hasReview #listen[hidden]+#speakByKey{background:#fff;color:#165880;border:1px solid #bdd3e9;border-radius:12px;padding:9px 3px;font-size:14px;min-height:45px}
- #voice.hasReview #listen svg{width:17px;height:17px}
- #voice #voiceEdit{padding:0;color:#102e4c;--ink:#124e88;--rim:#b4cde6;--blue:#155eab;--quiet:#51647f}
- #voice #voiceEdit button{width:auto;min-width:0;max-width:100%;margin:0;font-size:16px;line-height:1.3;padding:10px 8px;white-space:normal;overflow-wrap:anywhere;min-height:48px;border:1px solid var(--rim);border-radius:12px;font-weight:650;color:var(--ink);background:#fff;touch-action:manipulation}
- #voice #voiceEdit button:focus-visible{outline:3px solid #edab15;outline-offset:-3px}
- #voice #voiceEdit button:disabled{opacity:.5}
- #voice #voiceEdit button:active:not(:disabled){background:#e1f0ff;transform:scale(.98)}
- #voice #voiceEdit .vTools{display:grid;align-items:center;min-height:44px;margin-bottom:6px}
- #voice #voiceEdit .vTools>*{grid-area:1/1}
- #voice #voiceEdit .vHint{font-size:14px;line-height:1.5;color:var(--quiet);margin:0 0 9px}
- #voice #voiceEdit .vPair{display:grid;grid-template-columns:minmax(0,1.65fr) minmax(0,1fr);gap:8px}
- #voice #voiceEdit .vPair button{display:grid;align-content:center;justify-items:stretch;justify-content:stretch;gap:3px;padding:10px 23px 10px 12px;text-align:left;position:relative}
- #voice #voiceEdit .vPair button small{font-size:12px;font-weight:600;color:var(--quiet)}
- #voice #voiceEdit .vPair button strong{font-size:18px;font-weight:730;color:#123d69;line-height:1.4}
- #voice #voiceEdit button[aria-expanded=true]{background:#e8f3ff;border-color:var(--blue);box-shadow:inset 0 0 0 1px var(--blue)}
- #voice #voiceEdit button[aria-expanded]::after{content:'';width:7px;height:7px;border:solid currentColor;border-width:0 2px 2px 0;transform:rotate(45deg);position:absolute;right:12px;top:calc(50% - 6px)}
- #voice #voiceEdit button[aria-expanded=true]::after{transform:rotate(225deg);top:calc(50% - 2px)}
- #voice #voiceEdit #vMode,#voice #voiceEdit #vSteps{display:grid;gap:8px;margin-top:10px}
- #voice #voiceEdit #vMode{grid-template-columns:1fr 1fr}
- #voice #voiceEdit #vMode button{font-size:17px}
- #voice #voiceEdit button[aria-pressed=true]{background:var(--blue);border-color:var(--blue);color:white}
- #voice #voiceEdit #vIn[aria-pressed=true]{background:#006d59;border-color:#006d59}
- #voice #voiceEdit #vMode button[aria-pressed=true]::before{content:'';display:block;width:10px;height:5px;transform:translateY(-2px) rotate(-45deg);border:solid white;border-width:0 0 2px 2px;margin-right:2px}
- #voice #voiceEdit #vSteps{grid-template-columns:minmax(52px,1fr) minmax(114px,2.35fr) minmax(52px,1fr)}
- #voice #voiceEdit #vSteps button{font-weight:700;font-size:26px;line-height:1.15;min-height:57px;position:relative;font-variant-numeric:tabular-nums}
- #voice #voiceEdit #vSteps #vLess{background:#fff4f1;border-color:#f3c5b6;color:#a83422}
- #voice #voiceEdit #vSteps #vMore{background:#e6f7ef;border-color:#9cd2bb;color:#076443}
- #voice #voiceEdit #vSteps #vQty{font-size:23px;padding-inline:4px 21px}
- #voice #voiceEdit #vSteps #vQty.blank{font-size:15px}
- #voiceEdit #vOptions,#voiceEdit #vNumbers{padding:8px;margin-top:8px;border-radius:14px;background:#eff5fc}
- #voice #voiceEdit p{font-size:14px;margin:0 0 8px;text-align:left}
- #voice #voiceEdit .editChoices{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
- #voice #voiceEdit .editChoices.names{grid-template-columns:repeat(2,minmax(0,1fr));max-height:35vh;max-height:35dvh;overflow:auto;scroll-padding:5px}
- #voice #voiceEdit .editChoices.amounts{grid-template-columns:repeat(5,minmax(0,1fr))}
- #voice #voiceEdit .editChoices button{font-size:15px;padding:7px 3px}
- #voice #voiceEdit .editChoices.sizes button{display:flex;flex-direction:column;gap:1px}
- #voice #voiceEdit .editChoices.sizes button small{font-size:12px;font-weight:550}
- #voice #voiceEdit .asDiameter{grid-column:1/-1}
- #voice #voiceEdit .vNumberCustom{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.6fr);gap:7px;margin-top:7px}
- #voice #voiceEdit .vNumberCustom input{width:100%;min-width:0;margin:0;text-align:center}
- #voice #voiceEdit #vEffect{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;border-radius:11px;gap:5px 12px;background:#ecf4ff;color:#123d69;line-height:1.45;padding:12px;margin:10px 0 0;font-size:15px;font-weight:650;overflow-wrap:anywhere}
- #voice #voiceEdit #vEffect:empty,#voiceEdit #vSend:empty{display:none}
- #voice #voiceEdit #vEffect p{margin:0;font-weight:500;font-size:13px;flex-basis:100%}
- #voice #voiceEdit #vEffect strong{font-size:20px;letter-spacing:.015em;font-variant-numeric:tabular-nums}
- #voice #voiceEdit #vEffect.vWarn{color:#952c1e;background:#fff2ed}
- #voice #voiceEdit #voiceOK{margin-top:12px;width:100%;min-height:54px;font-weight:750;font-size:18px;color:#fff;background:var(--blue);border-color:var(--blue)}
- #voice #voiceEdit .vTools .vHint{margin:0}
- #voice #voiceEdit .vBlocked{min-height:54px;margin-top:12px;display:grid;place-items:center;text-align:center;padding:6px;border-radius:12px;background:#f3f5f9;color:#7d3824;font-weight:650;font-size:15px;line-height:1.4}
- #voice #voiceEdit #voiceOK:active{background:#103f76}
- #voice #voiceEdit #vReset{border:0;min-height:44px;padding:6px;font-size:14px;justify-self:center;margin:0 auto;color:#285a91;text-decoration:underline;text-underline-offset:3px}
- #voice #voiceEdit #vError:not(:empty){padding:10px 0;line-height:1.55}
- #voice #voiceEdit #vError:empty{display:none}
- @media(max-width:360px){
-   #voice #voiceEdit .vPair button{padding:9px 20px 9px 9px}
-   #voice #voiceEdit .vPair button strong{font-size:16px}
-   #voice #voiceEdit .editChoices button{font-size:14px}
-   #voice #voiceEdit .editChoices.amounts button{font-size:14px;padding-inline:1px}
-   #voice #voiceEdit #vEffect{padding:11px 9px}
-   #voice #voiceEdit #vEffect strong{font-size:18px}
- }
- @media(max-height:560px){#voice .top{position:relative;top:0}}
+ @media(prefers-reduced-motion:reduce){#voice #listen i{animation:none}.tag.enter{animation:none}}
+ #voice{overscroll-behavior:contain;padding:14px 18px calc(18px + env(safe-area-inset-bottom));border-radius:26px 26px 0 0}
+ #voice .top{position:sticky;top:-14px;z-index:2;margin:0;height:0;justify-content:flex-end}
+ #voice .top h3{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+ #voice .top .close{width:44px;height:44px;flex:none;margin:36px -8px 0 0;background:none;color:#3d5a74}
+ #voice [hidden],#voice p:empty{display:none!important}
+ #voice .place{margin:7px 46px 0;font-size:14px;color:#4c6c86}#voice .place+#listen{margin-top:22px}
+ /* 今の1つに要る物だけを出す */
+ #voice:not([data-mode=ready],[data-mode=listen],[data-mode=busy],[data-mode=fail]) #listen,
+ #voice:not([data-mode=listen]) #voiceEg,#voice.hasWords #voiceEg,
+ #voice:not([data-mode=type]) :is(#heard,#typedNext),
+ #voice:not([data-mode=fail],.keys[data-mode=type]) :is(#voiceMore,#voiceHelp),
+ #voice:is([data-mode=type],[data-mode=review],[data-mode=answer]) #voiceNotice,
+ #voice:is([data-mode=listen],[data-mode=busy],[data-mode=ready]) #speakAgain,
+ #voice:not([data-mode=ready],[data-mode=listen],[data-mode=fail]) #speakByKey{display:none}
+ #voice #listen{position:relative;display:grid;place-items:center;width:112px;height:112px;min-height:0;padding:0;margin:38px auto 24px;border:0;border-radius:50%;background:#007464;color:#fff}
+ #voice #listen svg{position:relative;width:52px;height:52px}
+ #voice #listen i{position:absolute;inset:0;border-radius:50%;background:#007464;opacity:0}
+ #voice #listen.live i{animation:micWave 1.8s ease-out infinite}
+ #voice #listen.live i+i{animation-delay:.9s}
+ @keyframes micWave{0%{opacity:.3}to{transform:scale(1.65);opacity:0}}
+ #voice:is([data-mode=fail],[data-mode=busy]) #listen{background:#dfe7ee;color:#5b7489;opacity:1}
+ #voice #voiceStatus{margin:0 0 4px;font-size:23px;font-weight:800;line-height:1.4;color:#133757;text-align:center;overflow-wrap:anywhere;text-wrap:balance}
+ #voice[data-mode=answer] #voiceStatus{font-size:19px;padding:8px 44px}
+ #voice :is(#voiceEg,#voiceWhy){margin:4px 0 0;font-size:15px;line-height:1.55;color:#4c6c86;text-align:center;text-wrap:balance}
+ #voice #voiceNotice{margin:14px 0 0;font-size:12px;line-height:1.5;color:#51647c;text-align:center;text-wrap:balance}
+ #voice #heard:focus-visible{outline:3px solid #7db4ee;outline-offset:2px}
+ #voice #heard{display:block;height:58px;margin:50px 0 12px;padding:0 15px;border:2px solid #9fc1e2;border-radius:15px;font-size:18px}
+ #voice :is(#typedNext,#deviceVoice,#externalVoice,#voiceOK,.vBlocked){display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;width:100%;min-height:62px;margin:0;border:0;border-radius:17px;background:#125daa;color:#fff;font-size:19px;font-weight:800;line-height:1.3;overflow-wrap:anywhere}
+ #voice :is(#deviceVoice,#voiceOK) small{font-size:14px;font-weight:600;font-variant-numeric:tabular-nums}
+ #voice .speechActions{display:flex;justify-content:center;gap:6px;margin:12px 0 0}
+ #voice .speechActions button{flex:1;min-height:46px;border:0;background:none;color:#185b9a;font-size:16px;font-weight:700}
+ #voice[data-mode=fail] .speechActions{flex-direction:column;margin-top:20px}
+ #voice[data-mode=fail] #voiceHelp:empty+.speechActions #speakAgain[hidden]+#speakByKey{flex:none;width:100%;min-height:62px;border-radius:17px;background:#125daa;color:#fff;font-size:19px;font-weight:800}
+ #voice[data-mode=fail] #speakAgain{flex:none;width:100%;min-height:62px;border-radius:17px;background:#007464;color:#fff;font-size:19px;font-weight:800}
+ #voice #voiceHelp{margin-top:18px}#voice #voiceHelp:empty{display:none}
+ #voice #voiceMore{margin-top:6px;font-size:15px;color:#36556f}
+ #voice #voiceMore summary{display:flex;align-items:center;justify-content:center;min-height:44px;color:#4c6c86;cursor:pointer;list-style:none}
+ #voice #voiceMore summary::-webkit-details-marker{display:none}
+ #voice #voiceMore summary::after{content:'';width:7px;height:7px;margin:-4px 0 0 9px;border:solid;border-width:0 2px 2px 0;transform:rotate(45deg)}
+ #voice #voiceMore[open] summary::after{margin-top:5px;transform:rotate(225deg)}
+ #voice #voiceMore>div{display:grid;gap:9px;padding:4px 0}
+ #voice #voiceMore button{width:100%;min-height:52px;margin:0;border:0;border-radius:14px;background:#eef5ff;color:#125592;font-size:16px;font-weight:700}
+ #voice #voiceMore p{margin:0;line-height:1.6}
+ #voice #voiceMore label{display:flex;align-items:center;gap:9px;min-height:44px}
+ #voice #voiceMore input{width:22px;height:22px;flex:none;margin:0;accent-color:#125daa}
+ #voice #otherWords{margin-top:14px;font-size:14px;color:#4c6c86}
+ #voice #otherWords button{width:100%;margin:7px 0 0;min-height:48px;overflow-wrap:anywhere}
+ #voice #result{margin:0}
+ #voice #result p{margin:7px 0;color:#435c75;line-height:1.55;text-align:center}
+ #voice #result>button{width:100%;min-height:50px;margin:9px 0 0;border-radius:14px;overflow-wrap:anywhere;line-height:1.5}
+ #voice #voiceEdit{color:#133757}
+ #voice #voiceEdit button{touch-action:manipulation;overflow-wrap:anywhere}
+ #voice #voiceEdit button:focus-visible{outline:3px solid #7db4ee;outline-offset:2px}
+ #voice #voiceEdit button:disabled{opacity:.35}
+ #voice #vWhat{display:flex;align-items:center;justify-content:flex-start;gap:12px;width:calc(100% - 44px);min-height:56px;margin:0 0 12px;padding:2px 0;border:0;background:none;color:#133757;text-align:left}
+ #voice .vIcon:empty{display:none}#voice .vIcon svg{display:block;width:46px;height:46px}
+ #voice #vWhat strong{font-size:25px;font-weight:800;line-height:1.25}
+ #voice #vWhat .pen{flex:none;width:19px;height:19px;color:#6b8aa5}
+ #voice #voiceEdit:is([data-tab=name],[data-tab=size]) #vWhat{display:none}
+ #voice #voiceEdit .vHint{margin:-2px 0 10px;font-size:14px;text-align:left}
+ #voice #vSteps{display:grid;grid-template-columns:72px minmax(0,1fr) 72px;gap:10px;align-items:center;margin:0 0 14px}
+ #voice #vSteps button{min-height:66px;margin:0;padding:0;border:0;border-radius:18px;background:#eff3f7;color:#2a4a65;font-size:32px;font-weight:700;line-height:1}
+ #voice #vSteps #vMore{background:#e4f0ff;color:#075cae}
+ #voice #vSteps #vQty{display:flex;align-items:baseline;justify-content:center;gap:3px;padding-top:12px;background:none;color:#133757;font-size:42px;font-weight:800;font-variant-numeric:tabular-nums}
+ #voice #vSteps #vQty small{font-size:18px}#voice #vSteps #vQty.blank{padding-top:20px;color:#125daa;font-size:24px}
+ #voice #vMode{display:grid;grid-template-columns:1fr 1fr;padding:4px;margin:0 0 14px;border-radius:15px;background:#edf2f7}
+ #voice #vMode button{min-height:50px;margin:0;border:0;border-radius:12px;background:none;color:#486580;font-size:17px;font-weight:750}
+ #voice #vMode button[aria-pressed=true]{background:#fff;color:#125daa;box-shadow:0 1px 5px #18395a2e}
+ #voice #vMode #vIn[aria-pressed=true]{color:#007464}
+ #voice #vMode.ask{box-shadow:0 0 0 2px #125daa}#voice #vMode.ask button{color:#125daa}
+ #voice #voiceOK.in{background:#007464}
+ #voice #voiceEdit .vBlocked{background:#e4ebf2;color:#55708a}
+ #voice #vEffect{text-align:center;font-weight:700;font-size:16px;color:#125daa}#voice #vEffect:empty{display:none}
+ #voice #vError:not(:empty){padding:12px 0 0;line-height:1.55}
+ #voice :is(#vOptions,#vNumbers){margin-bottom:12px}
+ #voice #voiceEdit:is([data-tab=name],[data-tab=size]) :is(#vSteps,#vMode),#voice #voiceEdit[data-tab=qty] #vMode{display:none}
+ #voice #vOptions>p:first-child{padding:8px 46px 0 0}
+ #voice #voiceEdit #vOptions .vSaid{margin:-4px 0 12px;font-size:15px;font-weight:600;color:#4c6c86}
+ #voice #vOptions{display:flex;flex-direction:column}
+ #voice .vOther{order:9;width:100%;min-height:48px;margin:8px 0 0;border:0;background:none;color:#185b9a;font-size:16px;font-weight:700}
+ #voice #voiceEdit :is(#vOptions,#vNumbers)>p{margin:0 0 9px;font-size:19px;font-weight:800;color:#133757;text-align:left}
+ #voice .editChoices{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+ #voice .editChoices.names{grid-template-columns:repeat(2,minmax(0,1fr));max-height:46vh;max-height:46dvh;overflow:auto;overscroll-behavior:contain;padding:2px}
+ #voice .editChoices button{width:auto;min-height:54px;margin:0;padding:6px 4px;border:1px solid #cddcea;border-radius:14px;background:#fff;color:#133757;font-size:16px;font-weight:700;line-height:1.35}
+ #voice .editChoices.sizes button{flex-direction:column;gap:0;font-size:17px}
+ #voice .editChoices small{font-size:12px;font-weight:600;color:#4c6c86}
+ #voice .editChoices button[aria-pressed=true]{background:#155eaa;border-color:#155eaa;color:#fff}#voice .editChoices button[aria-pressed=true] small{color:#fff}
+ #voice .editChoices .asDiameter{grid-column:1/-1}
+ #voice .editChoices.amounts{grid-template-columns:repeat(4,minmax(0,1fr))}
+ #voice .vNumberCustom{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px;margin-top:8px}
+ #voice .vNumberCustom input{height:54px;margin:0;text-align:center;border-radius:14px}
+ #voice .vNumberCustom button{min-height:54px;margin:0;border:0;border-radius:14px;background:#125daa;color:#fff;font-size:16px}
+ @media(max-width:360px){#voice{padding-inline:13px}#voice #vWhat strong{font-size:21px}#voice .editChoices button{font-size:15px}}
  header #infoOpen[hidden],header #have[hidden]{display:none!important}
  #infoMenu #homeGuide{margin:2px 0 10px}
  #infoMenu #supportOpen{margin:0 0 4px;min-height:48px}
  #infoMenu #homeDone{display:block;margin:8px auto 0;text-decoration:none}
  #infoMenu #homeDone[hidden]{display:none!important}
- #voice .speechPrivacy{font-size:12px;line-height:1.4;color:#51647c;margin:12px 0 0}
+ #infoMenu #voiceNote{font-size:13px;line-height:1.5;color:#51647c;margin:16px 0 0;text-align:center}
 
  #support .buttons button{font-size:15px;min-height:43px}
  #support textarea{width:100%;font:inherit;line-height:1.55;min-height:96px;color:#173450;border:1px solid #a7bdd2;border-radius:10px;padding:12px;resize:vertical}
@@ -943,7 +931,7 @@ function heading(x){return itemIcon(x)+esc(x.name)+(x.tree?.includes('90°')&&!x
  #supportMessage{font-weight:700;color:#085d53}#support .issue{font-size:14px}
  #suggestion{font-size:15px}
  `
- popup('infoMenu','ご案内','<button id="supportOpen" class="wide" type="button">困った・改善を伝える</button>')
+ popup('infoMenu','ご案内','<button id="supportOpen" class="wide" type="button">困った・改善を伝える</button><p id="voiceNote">音声入力の'+speechNotice+'</p>')
  $('infoOpen').onclick=()=>guard(()=>open('infoMenu'))
  popup('support','困った・改善を伝える',`
   <div class="place"></div>
@@ -966,16 +954,16 @@ function heading(x){return itemIcon(x)+esc(x.name)+(x.tree?.includes('90°')&&!x
  const support=$('support'),question=$('questionBody')
  const answers=[
   [/タブ|種類.*(追加|まとめ|移動|順|統合)/,'右上のⓘから「分類の管理」で登録済みの分類を選び、名前の変更・移動・統合ができます。よく使った分類は翌日から左に並びます。'],
-  [/マイク.*(毎回|許可|承認)|毎回.*(マイク|音声)/,'「音声入力」の「毎回マイクの許可が出るとき」を開いてください。許可の期間はブラウザ側で決まります。毎回聞かれる場合、キーボードのマイクを使う設定も選べます。'],
+  [/マイク.*(毎回|許可|承認)|毎回.*(マイク|音声)/,'許可の期間はブラウザ側で決まります。毎回聞かれる場合は「音声入力」の「文字で入力」を押し、キーボードのマイクで話すこともできます。'],
   [/^(?!.*注文).*(現物|資材を撮影|継手.*撮|写真.*(品名|資材)|資材.*写真|ラベル|形から)/,'撮影は注文書に対応しています。現物は「検索」から品名・型式・規格で探せます。'],
 
   [/(?=.*(?:音声|聞き取|マイク|聞き間違))(?=.*(?:違|間違|まちが|直し|直す|修正|訂正|変え|もど|戻|やり直|ミス))/,'確定前なら、違う品名・サイズ・個数をタップして直せます。個数は＋と−でも変えられます。持ち出し・補充と残りを見て確定します。確定後なら「最近の記録」でその1件の「戻す」を2回押します。'],
   [/ログイン|認証/,'ログイン中はそのまま在庫が開きます。初回や期限切れのときは本人確認が必要です。'],
-  [/ホーム画面|ショートカット/,'右上のⓘにある「ホーム画面に追加」から追加できます。追加済みの場合は表示されません。'],
+  [/ホーム画面|ショートカット/,'右上のⓘにある「ホーム画面に置く」から置けます。置いた後は表示されません。'],
   [/間違|まちが|元に戻|取消|取り消|やり直|もどし/,'「最近の記録」で該当する増減の「戻す」を押し、内容を確認してもう一度押します。削除した行は新規登録してください。'],
   [/消した行|消した資材|消してしま|消えた|削除済/,'「最近の記録」で削除時の品名と残数を確認し、「新しい資材」から登録し直してください。'],
-  [/注文|撮影|写真|一括|一気|読[みめ]取/ ,'「注文書を撮影」から撮影するか写真を選び、品名・サイズ・数量を確認します。届いた分だけ選び、「入荷を確認」から「一括で反映」を押します。'],
-  [/マイク|音声|話す|聞き取/,'「音声入力」を押すと聞き取りが始まります。許可を求められたら許可して、品名・サイズ・個数・操作を話してください。違う品名・サイズ・個数をタップすると選び直せます。個数は＋と−でも直せます。持ち出しと補充を切り替え、残りを確認して「OK・確定する」を押します。反応しない場合は「この端末のマイクで話す」が出ていたら押してください。キーボードのマイクでも入力できます。'],
+  [/注文|撮影|写真|一括|一気|読[みめ]取/ ,'「注文書を撮影」から撮影するか写真を選び、届いた物をタップします。数が違う時は、数を押すと直せます。最後に「入荷する」を押します。'],
+  [/マイク|音声|話す|聞き取/,'「音声入力」を押すと聞き取りが始まります。許可を求められたら許可して、品名・サイズ・個数・操作を話してください。違う所をタップすると選び直せます。残りを確かめて、下の「持ち出す」か「補充する」を押します。反応しない場合は「この端末のマイクで話す」が出ていたら押してください。キーボードのマイクでも入力できます。'],
   [/消す|削除|消したい|いらない/,'規格名を押し「品名・規格の編集と削除」を開きます。持ち出すときは−を押します。'],
   [/サイズ|規格|口径/,'規格名を押して「サイズ追加」を選びます。'],
   [/現場.*(追加|切替|変え|切り替え|選ぶ|違う)/,'使いたい現場のLINEグループにある専用リンクから開いてください。新しい現場の登録は、とわさんに現場名をお知らせください。'],
@@ -1050,7 +1038,7 @@ function heading(x){return itemIcon(x)+esc(x.name)+(x.tree?.includes('90°')&&!x
    d.oncancel=e=>{if(saving||d.dataset.saving)e.preventDefault();else cue('back')}
    d.querySelectorAll('.close,.cancel').forEach(b=>b.onclick=()=>{if(!saving&&!d.dataset.saving){if(d===v)stopVoice();d.close();cue('back')}})
  }
- return {valid,heading,guard,tabDraft,adjustRow:x=>adjust(x,x.qty?-1:1),draftRow:x=>draft(x),opened:()=>dialogs.some(d=>d.open),close:()=>{stopVoice();dialogs.forEach(d=>d.close())},
+ return {valid,heading,icon:itemIcon,guard,tabDraft,adjustRow:x=>adjust(x,x.qty?-1:1),draftRow:x=>draft(x),opened:()=>dialogs.some(d=>d.open),close:()=>{stopVoice();dialogs.forEach(d=>d.close())},
    access(ok,list){$('quick').hidden=!(ok&&list);$('infoOpen').hidden=!ok;home?.access(ok,list);sound?.(ok);if(ok&&list)resumeVoice()}}
 }
 

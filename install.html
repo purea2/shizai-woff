@@ -8,28 +8,25 @@
 <title>資材管理</title>
 <link rel="apple-touch-icon" href="./app-192.png?c=1">
 <script async data-install-audio src="./snd.js?c=3"></script>
-<script src="./home.js?c=3" data-shortcut="warehouse"></script>
+<script src="./home.js?c=4" data-shortcut="warehouse"></script>
 <style>
 *{box-sizing:border-box}
-body{margin:0;background:#eff5fb;color:#143556;font:16px/1.55 -apple-system,BlinkMacSystemFont,"Hiragino Sans","Yu Gothic",sans-serif}
-main{max-width:480px;margin:auto;padding:clamp(16px,6vh,54px) 18px 30px}
-header{display:flex;align-items:center;gap:14px}
-header img{border-radius:18px;box-shadow:0 1px 6px #02294326;width:66px}
-h1{font-size:1.27rem;margin:0;letter-spacing:-.04em}
-b{font-size:.95rem;color:#23609e}
-#shortcutPanel{background:white;border-radius:18px;padding:16px;margin:20px 0 10px;border:1px solid #dae7f2}
-#shortcutPanel p{margin:0 0 10px}
-#shortcutPanel p:last-child{margin:0}
-button,a{cursor:pointer;display:block;border:0;background:none;font:inherit;color:#195997;text-align:center;min-height:46px;width:100%;font-weight:700;padding:10px 0}
-button.primary{border-radius:12px;color:white;background:#175ca5;min-height:54px}
+body{margin:0;background:#eff5fb;color:#133757;font:16px/1.55 -apple-system,BlinkMacSystemFont,"Hiragino Sans","Yu Gothic UI",sans-serif}
+main{max-width:480px;margin:auto;padding:18px 18px 12px}
+header{display:flex;align-items:center;gap:12px;margin-bottom:14px}
+header img{width:50px;height:50px;border-radius:13px}
+h1{margin:0;font-size:21px;font-weight:800;line-height:1.35}
+#goStock{display:flex;align-items:center;justify-content:center;min-height:56px;border-radius:16px;background:#125daa;color:#fff;font-weight:800;font-size:17px;text-decoration:none}
+#homeAgain{width:100%;min-height:46px;margin-top:8px;border:0;background:none;color:#185b9a;font:inherit;font-weight:700;cursor:pointer}
 [hidden]{display:none!important}
 </style>
 </head>
 <body>
 <main>
-<header><img alt="" src="./app-192.png?c=1"><div><b>資材管理</b><h1>ホーム画面に追加</h1></div></header>
+<header><img alt="" src="./app-192.png?c=1"><h1 id="shortcutTitle">この順に押すだけ</h1></header>
 <section id="shortcutPanel" aria-live="polite"></section>
-<a id="goStock" href="./">資材管理を開く</a>
+<a id="goStock" href="./" hidden>資材管理を開く</a>
+<button id="homeAgain" type="button" hidden>手順をもう一度見る</button>
 </main>
 </body>
 </html>
