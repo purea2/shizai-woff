@@ -86,6 +86,7 @@
    if(/[0-9一二三四五六七八九十百千]\s*[.・点]\s*\d|[−ー-]\s*\d+(?:個|こ|本)|[-−+]\s*\d|\d[,，]\d{3}(?=個|本)|半分/.test(s0.replace(/(エルボ|チ[イー]ズ|レジューサ)ー/g,'$1')))
      return error('数量は1〜50個の整数で話してください。')
    const fixes=[]
+   let packed=''
    let s=s0.replace(/^(?:えーと?|えっと|あのー?|そのー?|うーん|あっ|はい)[、。,\s]+/,'').replace(/[〇零一二三四五六七八九十百千]+/g,chinese)
      .replace(/ひとつ|一つ/g,'1つ').replace(/ふたつ/g,'2つ').replace(/みっつ/g,'3つ')
      .replace(/よっつ/g,'4つ').replace(/いつつ/g,'5つ').replace(/むっつ/g,'6つ')
@@ -102,6 +103,8 @@
      .replace(/ちーず|チイズ|ティーズ?|TEE(?![A-Z])/g,'チーズ').replace(/そけっと|SOCKET/g,'ソケット')
      .replace(/(\d)(?:カケル|かける|掛ける)(?=\d)/g,'$1×')
      .replace(/ご[こコ個]|ゴコ/g,'5個').replace(/さん[こコ個]|サンコ/g,'3個')
+     // 箱や袋の数は、中に何個あるか分からない。個数にせず、本人に入れてもらう。
+     .replace(/を?(?:\d+(?:個|コ|こ|ケ|本|枚)(?:入り?|いり)[のを、]?)?\d+(?:箱|ハコ|はこ|パコ|ぱこ|ケース|けーす|袋|ふくろ|束|たば|巻き?|組(?!み)|セット|パック|カートン|ダース|梱包)(?:分|ほど|ずつ)?(?:[のを、]?\d+(?:個|コ|こ|ケ|本|枚)(?:入り?|いり))?/g,w=>{packed=w.replace(/^を/,'');return 'を'})
      .replace(/(\d)(?:カ所|個口|ヶ|ケ|コ|こ|個|点|本|枚|台|つ)/g,'$1個')
    const del=/削除|消し|消す|消せ|外し|外す|登録解除/
    const out=/持ち出(?:し(?:ました|たい|ます|た|て)?|す|せる)?|持出|持って(?:行った|いった|行きました|いきました|いきます|きます|いく|行く|くれる|った|くよ|く|きた|行きます)|出庫|減ら(?:して|し|す)?|使(?:った|います|う|って)|マイナス|使用|出した|出します|出す|出して|持参|もちだす|もっていく|もってく|もっていきます|もっていった|持ち帰り|取り出(?:し|す)/
@@ -125,14 +128,16 @@
    const bare=[...words.matchAll(/\d+(?![\d°])/g)].map(m=>m[0])
    if(!size&&bare.length)size=bare.shift()+'A'
    if(!num&&size&&bare.length)num=bare.shift()
+   // 箱などの数と一緒に別の数字も聞こえた時は、合計を推測しない。
+   if(packed){num='';bare.length=0}
    if(bare.length)return error('数字が多いため、サイズと個数を1つずつ話してください。')
    if(num&&(!/^[1-9]\d*$/.test(num)||Number(num)>9999))return error('個数を確認してください。')
    if(num&&action==='remove')return error('個数を減らす場合は「持ち出し」と言ってください。削除は資材の行ごと消えます。')
-   if(num&&action==='find'&&!ask.test(s)&&!/[?？]/.test(s))action='choose'
+   if((num||packed)&&action==='find'&&!ask.test(s)&&!/[?？]/.test(s))action='choose'
    let name=words.replace(/\sも(?=持ち|持っ|使|入荷|足|補充|出庫)/g,' ').replace(/\d+(?![\d°])/g,'').replace(del,'').replace(out,'').replace(add,'').replace(ask,'')
      .replace(/新しく|新しい|新規|登録解除|資材|サイズ|在庫|品名|規格|口径|数量|何個|何本|残り|いくつ|いま|今|見たい|見せて|教えて|探して|あと|ありますか|あります|ある|お願い(?:します)?|ください|したい|して|しまし(?:た|て)|します|する|しました|した|ですか|です|たい|下さい|ださい|ください|だよ|まで|だけ|から|持って|下さい|おねがい|頼む|よろし[くい]|[、。!?.,「」\sをがにのはでよぞねだっかて]/g,'')
    if(name==='白')name=''
-   if(!size&&!name&&!((action==='in'||action==='out'||action==='choose')&&num))return {action:action==='in'?'new':'stop',message:'品名とサイズを話してください。',rows:[]}
+   if(!size&&!name&&!((action==='in'||action==='out'||action==='choose')&&(num||packed)))return {action:action==='in'?'new':'stop',message:'品名とサイズを話してください。',rows:[]}
    const nk=nameKey(name),skey=specKey(size)
    const sameName=items.filter(x=>name&&equivalent(name,x.name))
    let possible=items.filter(x=>!name||equivalent(name,x.name)||nameKey(x.sheet)===nk)
@@ -154,7 +159,7 @@
    const unclearSize=unclearDecimal||/に(?:1[05]|十|十五)(?:A|個|を|[、,。])/.test(s)
    if(unclearSize)fixes.push('曖昧なサイズを未選択')
    const exact=!unclearSize&&!!name&&!!size&&precise.length===1&&!inferred&&equivalent(precise[0].name,name)
-   return {action,name,size,qty:num?+num:0,rows,possible,sameName,exact,fixes,unclearSize,query:ask.test(s)||/[?？]/.test(s),newItem:/新規|新しく/.test(s)}
+   return {action,name,size,qty:num?+num:0,rows,possible,sameName,exact,fixes,unclearSize,packed,query:ask.test(s)||/[?？]/.test(s),newItem:/新規|新しく/.test(s)}
  }
  const result={norm,sizeKey,nameKey,specKey,equivalent,catalog,search,understand,usual}
  if(typeof module!=='undefined'&&module.exports)module.exports=result

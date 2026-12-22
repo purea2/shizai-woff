@@ -520,8 +520,10 @@ function heading(x){return itemIcon(x)+esc(x.name)+(x.tree?.includes('90°')&&!x
    const unique=q.fromPhoto?first.find(x=>idOf(x)===q.partKey):named.length===1?named[0]:matches.length===1?matches[0]:null
    const known=unique&&!q.unclearSize&&q.size?grouped.get(idOf(unique)).filter(x=>entry.specKey(x.spec)===entry.specKey(q.size)):[]
    const selected=known.length===1?known[0]:null
+   // もともと「組」や「巻」で数える物だけは、その数を使う。
+   const pack=/^([1-9]\d*)(\D+)$/.exec(q.packed||''),own=pack&&selected?.unit===pack[2]?+pack[1]:0
    const initial={key:unique?idOf(unique):'',id:selected?.id||'',size:q.unclearSize?'':q.size||'',
-     n:q.qty>0&&q.qty<=50?q.qty:0,dir:q.action==='in'?1:q.action==='out'?-1:0}
+     n:q.qty>0&&q.qty<=50?q.qty:own<=50?own:0,dir:q.action==='in'?1:q.action==='out'?-1:0}
    let state={...initial}
    const here=siteForVoice(),original=heard.value
    let allNames=false,changed=false,tab='',sequence=0,dispose=false,lastChoice=null
@@ -693,6 +695,7 @@ function heading(x){return itemIcon(x)+esc(x.name)+(x.tree?.includes('90°')&&!x
      again.hidden=!canSpeak()||tab!=='name'&&tab!=='size'
      vOptions.replaceChildren();vNumbers.replaceChildren()
      vOptions.hidden=tab!=='name'&&tab!=='size';vNumbers.hidden=tab!=='qty'
+     if(q.packed)hint(tab==='qty'&&!state.n?'「'+q.packed+'」は何個ですか？':'')
      if(tab==='name')listNames()
      if(tab==='size')listSizes()
      if(tab==='qty')listCounts()
@@ -726,7 +729,7 @@ function heading(x){return itemIcon(x)+esc(x.name)+(x.tree?.includes('90°')&&!x
      hint(sizeHint+'品名とサイズを確かめてください')
    }
    const fixes=(q.fixes||[]).filter(f=>!f.includes('未選択'))
-   if(fixes.length)hint(fixes.join('、')+'として表示しています')
+   if(!q.packed&&fixes.length)hint(fixes.join('、')+'として表示しています')
    tab=missing();draw()
  }
  function beginEdits(q){
