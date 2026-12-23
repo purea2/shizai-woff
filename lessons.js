@@ -3,11 +3,11 @@ window.mountStockLessons=function mountStockLessons(ctx){
   const root=document.createElement('div');
   const base='https://gora-stock-693afd.delibage2.chatgpt.site/lessons/v1/';
   const topics=[
-    ["エルボを探して数を変える","90°と45°の選び方、1個ずつ・まとめて増減","0:36"],
-    ["声で入力して聞き違いを直す","2個と聞き取られたら、＋で3個に修正","0:33"],
-    ["グループLINEにひと言で記録","個数を忘れたら、本人が2分以内に回答","0:31"],
-    ["注文書から届いた分だけ入荷","まだ届いていない品はチェックしない","0:34"],
-    ["二重に入れた1件を戻す","「最近の記録」から戻して残数を確認","0:29"]
+    ["取りに行く前に、在庫がわかる","90°と45°の選び方、1個ずつ・まとめて増減","0:36"],
+    ["探さなくてOK！声で入力","2個と聞き取られたら、＋で3個に修正","0:33"],
+    ["アプリを開かずLINEで完結","個数を忘れたら、本人が2分以内に回答","0:31"],
+    ["注文書1枚でまとめて登録","まだ届いていない品はチェックしない","0:34"],
+    ["間違えても大丈夫！簡単取り消し","「最近の記録」から戻して残数を確認","0:29"]
   ];
   const play='<svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20" fill="none"><circle cx="12" cy="12" r="10" stroke="currentColor" stroke-width="1.9"/><path d="M9 6.9 17 12l-8 5.1Z" fill="currentColor"/></svg>';
   const launch=document.createElement('button');
