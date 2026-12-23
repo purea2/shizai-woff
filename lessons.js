@@ -44,6 +44,9 @@ window.mountStockLessons=function mountStockLessons(ctx){
     #stockLessons .ls-wait{color:white;text-align:center;min-height:235px;display:grid;align-content:center;gap:12px;padding:32px 20px;width:100%}
     #stockLessons .ls-wait progress{margin:auto;width:min(230px,92%);height:12px;accent-color:#51dfc3}
     #stockLessons[data-watch] h2{font-size:1rem;line-height:1.23}
+    #stockLessons .ls-end{position:absolute;inset:0;display:grid;align-content:center;justify-items:center;gap:12px;padding:24px 20px;background:#081c2ce6}
+    #stockLessons .ls-end button{width:min(290px,100%);min-height:54px;font-size:1rem}
+    #stockLessons .ls-end #lsAgain{background:#ffffff26;color:#fff}
     @media(max-width:360px){#lessons{font-size:.82rem;padding:0 7px;gap:4px}#stockLessons .ls-episode{gap:9px}#stockLessons .ls-list{padding:8px 8px 0}#stockLessons .ls-episode img{width:61px;height:64px}#stockLessons .ls-episode svg{width:21px;height:21px;margin:0}#stockLessons .ls-details b{font-size:.94rem}}
     @media(orientation:landscape) and (max-height:550px){#stockLessons{max-height:100dvh}#stockLessons video{height:calc(100dvh - 64px)}}
     html:has(#stockLessons[open]){overflow:hidden}
@@ -55,10 +58,11 @@ window.mountStockLessons=function mountStockLessons(ctx){
     <div id="lsMenu"><div class="ls-list"></div><p class="ls-hint">持ち出しは、タップ・音声のどちらか1回で。</p></div>
     <div id="lsStage" class="ls-play" hidden>
       <div class="ls-wait" id="lsWait" hidden><span role="status">動画を読み込んでいます</span><progress id="lsProgress" aria-label="読み込み状況"></progress></div>
+      <div id="lsEnd" class="ls-end" hidden><button id="lsNext" type="button" class="ls-btn"></button><button id="lsAgain" type="button" class="ls-btn">もう一度見る</button></div>
       <div id="lsError" class="ls-issue" role="alert" hidden><p></p><button id="lsRetry" type="button" class="ls-btn">もう一度読み込む</button></div></div>
   </dialog>`;
   document.body.append(root);
-  const get=id=>root.querySelector('#'+id),dialog=get('stockLessons'),heading=get('lessonHeading'),back=get('lsBack'),menu=get('lsMenu'),stage=get('lsStage'),issue=get('lsError');
+  const get=id=>root.querySelector('#'+id),dialog=get('stockLessons'),heading=get('lessonHeading'),back=get('lsBack'),menu=get('lsMenu'),stage=get('lsStage'),issue=get('lsError'),shut=get('lsClose'),end=get('lsEnd');
   const list=menu.querySelector('.ls-list'),rows=[];
   const wait=get('lsWait'),progress=get('lsProgress');
   let last=0,video=null,returnY=0,controller=null,src='',timer;
@@ -76,11 +80,11 @@ window.mountStockLessons=function mountStockLessons(ctx){
     clearTimeout(timer);controller?.abort();controller=null;wait.hidden=true;
     if(v){v.onerror=null;v.pause();v.removeAttribute('src');v.load();v.remove()}
     if(src){URL.revokeObjectURL(src);src=''}
-    issue.hidden=true;
+    issue.hidden=end.hidden=true;
   }
   async function watch(i){
     if(![0,1,3,4].includes(i))return;
-    stop();last=i;menu.hidden=true;back.hidden=false;stage.hidden=false;dialog.setAttribute('data-watch','');
+    stop();last=i;menu.hidden=true;back.hidden=false;shut.hidden=true;stage.hidden=false;dialog.setAttribute('data-watch','');
     heading.textContent=topics[i][0];dialog.scrollTop=0;wait.hidden=false;progress.removeAttribute('value');
     const v=video=document.createElement('video');
     v.controls=true;v.playsInline=true;v.preload='metadata';v.setAttribute('aria-label',topics[i][0]);
@@ -91,6 +95,16 @@ window.mountStockLessons=function mountStockLessons(ctx){
       issue.querySelector('p').textContent=e?.message==='not_signed_in'?'ログインを確認できません。LINE WORKSから開き直してください。':'動画を読み込めませんでした。通信状況を確認してください。';
       get('lsRetry').focus();
     };
+    // 見終わったら在庫へ戻さず、次の話を選べるようにする。
+    v.onended=()=>{
+      if(video!==v)return;
+      if(document.fullscreenElement)document.exitFullscreen?.().catch(()=>{});
+      if(v.webkitDisplayingFullscreen)v.webkitExitFullscreen?.();
+      const n=nextOf(i);
+      get('lsNext').hidden=n<0;if(n>=0)get('lsNext').textContent='次へ　第'+(n+1)+'話';
+      end.hidden=false;get(n<0?'lsAgain':'lsNext').focus({preventScroll:true});
+    };
+    v.onplay=()=>{end.hidden=true};
     v.onerror=fail;v.hidden=true;stage.prepend(v);
     back.focus({preventScroll:true});
     const ctrl=controller=new AbortController();
@@ -119,8 +133,9 @@ window.mountStockLessons=function mountStockLessons(ctx){
       if(!document.hidden)v.play().catch(()=>{if(video===v&&!v.error)v.focus()});
     }catch(e){fail(e)}
   }
+  const nextOf=i=>rows.findIndex((b,n)=>n>i&&b&&!b.hidden);
   function goBack(focus){
-    stop();menu.hidden=false;stage.hidden=true;back.hidden=true;dialog.removeAttribute('data-watch');
+    stop();menu.hidden=false;stage.hidden=true;back.hidden=true;shut.hidden=false;dialog.removeAttribute('data-watch');
     heading.textContent='使い方動画';if(focus){dialog.scrollTop=returnY;rows[last]?.focus({preventScroll:true})}
   }
   function close(){
@@ -132,9 +147,12 @@ window.mountStockLessons=function mountStockLessons(ctx){
     dialog.showModal();dialog.scrollTop=0;heading.focus({preventScroll:true});ctx.cue('open');
   };
   get('lsClose').onclick=close;get('lsRetry').onclick=()=>watch(last);
+  get('lsNext').onclick=()=>{const n=nextOf(last);if(n>=0)watch(n)};
+  get('lsAgain').onclick=()=>{if(video){video.currentTime=0;video.play().catch(()=>{})}};
   back.onclick=()=>goBack(true);
   dialog.addEventListener('cancel',e=>{if(video){e.preventDefault();goBack(true)}});
-  dialog.addEventListener('close',()=>{if(!dialog.open){goBack(false);if(!launch.hidden)launch.focus({preventScroll:true})}});
+  // スマホの「戻る」で動画ごと閉じた時は、在庫ではなく一覧に戻す。
+  dialog.addEventListener('close',()=>{if(!dialog.open){if(video&&!launch.hidden){dialog.showModal();goBack(true);return}goBack(false);if(!launch.hidden)launch.focus({preventScroll:true})}});
   document.addEventListener('visibilitychange',()=>{if(document.hidden)video?.pause()});
   window.addEventListener('pagehide',()=>video?.pause());
   return {opened:()=>dialog.open,access(ok){launch.hidden=!ok;if(launch.hidden)close()},close};

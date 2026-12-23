@@ -241,7 +241,7 @@ function keyText(s){
  .replace(/(\d)(?:エー|えー)/g,'$1A').replace(/度/g,'°')
  .replace(/大曲がり|大曲リ/g,'大曲り').replace(/異径|径違(?!い)/g,'径違い')
  .replace(/メスオス|オスメス|おすめす|雌雄|ストリート/g,'めすおす')
- .replace(/ちーず|チース|ティーズ?|チイズ/g,'チーズ').replace(/えるぼー?|エルボー|エルボウ/g,'エルボ')
+ .replace(/吊り|つり|ツリ/g,'吊').replace(/ちーず|チース|ティーズ?|チイズ/g,'チーズ').replace(/えるぼー?|エルボー|エルボウ/g,'エルボ')
  .replace(/ソケットー|そけっと/g,'ソケット').replace(/レデューサー?|レジューサ(?!ー)/g,'レジューサー')
  .replace(/塩ビ継手|塩ビ管継手/g,'塩ビ').replace(/白継手/g,'白').replace(/白管直管/g,'白管')
  .replace(/HI[-・]?TS/g,'HI').replace(/VUDV/g,'VU').replace(/(\d+)A(?=×|$)/g,'$1')

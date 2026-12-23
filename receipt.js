@@ -509,14 +509,16 @@ window.mountReceipts=function(ctx){
      finishSound('error')
      if(e.message==='uncertain'){
        photo.dataset.locked='yes';err.textContent=ctx.errText(e)
-     }else if(e.message==='changed'&&!ctx.field){
+     }else if(e.message==='changed'){
        // 倉庫では、1つも保存する前に分かる。最新の数に描き直して、続きから押してもらう。
        hold=true;err.textContent=moved
+     }else if(e.message==='unavailable'){
+       hold=true;err.textContent='通信が切れました。入荷できたか分かりません。もう一度押すと、同じ注文書かどうかを確かめます。'
      }else if(e.message==='duplicate_photo')hold=repeat=true
      else{
        const message=e.message==='ambiguous'?'同じ名前が2つあります。在庫の画面で増やしてください。':ctx.errText(e)
        err.textContent=message
-       if(['already','changed','unavailable','not_member','not_signed_in'].includes(e.message)){photo.close();ctx.toast(message,null,true)}
+       if(['already','not_member','not_signed_in'].includes(e.message)){photo.close();ctx.toast(message,null,true)}
      }
    }finally{
      delete photo.dataset.saving;$('photoClose').disabled=false
@@ -530,6 +532,14 @@ window.mountReceipts=function(ctx){
  }
  $('camera').onclick=()=>ctx.guard(()=>{reset();$('orderPlace').textContent=ctx.field?ctx.place():'';$('orderPlace').hidden=!ctx.field;photo.showModal();cue('open')})
  photo.addEventListener('close',()=>{if(!photo.open)reset()})
+ // 品名選びや文字入力の途中の×・戻るは、注文書ごと閉じずに1つ前へ戻る。
+ const stepBack=e=>{
+   const b={name:'nameBack',type:'typeBack'}[photo.dataset.mode]
+   if(!b||photo.dataset.saving)return
+   e.preventDefault();e.stopImmediatePropagation();$(b).click()
+ }
+ $('photoClose').addEventListener('click',stepBack,true)
+ photo.addEventListener('cancel',e=>{if(e.target===photo)stepBack(e)})
  for(const id of ['shoot','upload']){
    $(id).onclick=()=>$(id+'File').click()
    $(id+'File').onchange=e=>{const f=e.target.files[0];e.target.value='';scan(f)}

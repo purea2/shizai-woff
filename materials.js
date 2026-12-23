@@ -100,7 +100,7 @@ function mountStockTools(ctx){
      return delta
    }
    $('batchTitle').textContent=tidy(x.name)+'　'+tidy(x.spec)
-   $('current').textContent=x.virtual?'未登録の定番品です。補充を確定すると登録されます。':'現在の在庫　'+x.qty+' 個'
+   $('current').textContent=x.virtual?'未登録の定番品です。補充を確定すると登録されます。':'現在の在庫　'+x.qty+' '+window.StockEntry.directory.unit(x)
    $('out').disabled=x.qty===0
    batch.querySelector('.issue').textContent=''
    $('out').onclick=()=>{if(sign!==-1)cue('select');sign=-1;check()};$('in').onclick=()=>{if(sign!==1)cue('select');sign=1;check()}
@@ -623,7 +623,7 @@ function heading(x){return itemIcon(x)+esc(x.name)+(x.tree?.includes('90°')&&!x
        const b=option(panel,x.spec||'規格なし',()=>select('size',()=>{state.id=x.id;state.size=x.spec}),x.id===state.id)
        const small=document.createElement('small')
        small.textContent='残り'+x.qty+x.unit
-       b.append(small);b.setAttribute('aria-label',(x.spec||'規格なし')+'を選ぶ（残り'+x.qty+'個）')
+       b.append(small);b.setAttribute('aria-label',(x.spec||'規格なし')+'を選ぶ（残り'+x.qty+(x.unit||'個')+'）')
      }
      option(vOptions,'品名を変える',()=>{tab='name';draw()}).className='vOther'
    }
@@ -964,8 +964,8 @@ function heading(x){return itemIcon(x)+esc(x.name)+(x.tree?.includes('90°')&&!x
   [/ログイン|認証/,'ログイン中はそのまま在庫が開きます。初回や期限切れのときは本人確認が必要です。'],
   [/ホーム画面|ショートカット/,'右上のⓘにある「ホーム画面に置く」から置けます。置いた後は表示されません。'],
   [/間違|まちが|元に戻|取消|取り消|やり直|もどし/,'「最近の記録」で該当する増減の「戻す」を押し、内容を確認してもう一度押します。削除した行は新規登録してください。'],
-  [/消した行|消した資材|消してしま|消えた|削除済/,'「最近の記録」で削除時の品名と残数を確認し、「新しい資材」から登録し直してください。'],
-  [/注文|撮影|写真|一括|一気|読[みめ]取/ ,'「注文書を撮影」から撮影するか写真を選び、届いた物をタップします。数が違う時は、数を押すと直せます。最後に「入荷する」を押します。'],
+  [/消した行|消した資材|消してしま|消えた|削除済/,'「最近の記録」で削除時の品名と残数を確認し、右上のⓘの「＋ 新しい資材・分類を登録」から登録し直してください。'],
+  [/注文|撮影|写真|一括|一気|読[みめ]取/ ,'下の「注文書」から撮影するか写真を選び、届いた物をタップします。数が違う時は、数を押すと直せます。最後に「入荷する」を押します。'],
   [/マイク|音声|話す|聞き取/,'「音声入力」を押すと聞き取りが始まります。許可を求められたら許可して、品名・サイズ・個数・操作を話してください。違う所をタップすると選び直せます。残りを確かめて、下の「持ち出す」か「補充する」を押します。反応しない場合は「この端末のマイクで話す」が出ていたら押してください。キーボードのマイクでも入力できます。'],
   [/消す|削除|消したい|いらない/,'規格名を押し「品名・規格の編集と削除」を開きます。持ち出すときは−を押します。'],
   [/サイズ|規格|口径/,'規格名を押して「サイズ追加」を選びます。'],

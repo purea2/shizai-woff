@@ -107,8 +107,11 @@ main{padding:6px 12px}
 .cfl .more{color:var(--muted);justify-content:flex-start}
 .confirm .acts{margin-top:10px}
 body.pending{padding-bottom:calc(220px + env(safe-area-inset-bottom))}
-.log .rev{float:right;margin:-2px 0 0 8px;border:1px solid var(--line);background:#fff;color:var(--blue);border-radius:8px;padding:4px 10px;font:inherit;font-size:13px;font-weight:700}
+.log>div{display:flow-root}
+.log .rev{float:right;min-height:44px;margin:0 0 0 8px;border:1px solid var(--line);background:#fff;color:var(--blue);border-radius:8px;padding:4px 10px;font:inherit;font-size:13px;font-weight:700}
 .log .rev.armed{background:var(--minus-soft);border-color:#e8b4ae;color:var(--minus)}
+html:has(dialog[open]),html:has(.sheet.on){overflow:hidden}
+.stockDialog,.sheet .panel{overscroll-behavior:contain}
 .empty,.msg{text-align:center;color:var(--muted);padding:40px 16px}
 .toast{position:fixed;z-index:30;left:12px;right:12px;bottom:calc(12px + env(safe-area-inset-bottom));background:#16202c;color:#fff;border-radius:12px;padding:12px 14px;display:flex;gap:10px;align-items:center;transform:translateY(160%);transition:transform .35s var(--spring,ease);overflow:hidden;box-shadow:0 8px 24px #16202c40}
 .toast.on{transform:none}
@@ -289,7 +292,7 @@ body.stockReady .titleRow h1{display:flex;align-items:center;gap:8px}
 <div class="toast" id="toast" role="status"><svg class="ic" viewBox="0 0 26 26" aria-hidden="true"><circle cx="13" cy="13" r="11"/><path id="toastMark" d="M8 13.5l3.2 3.2L18.5 9.5"/></svg><span id="toastText"></span><button id="undo" type="button" hidden>取り消し</button><i class="bar"></i></div>
 <div role="status" id="syncState"></div>
 <div class="sheet" id="sheet" aria-hidden="true">
-  <form class="panel" id="form" autocomplete="off">
+  <form class="panel" id="form" role="dialog" aria-modal="true" aria-labelledby="formTitle" autocomplete="off">
     <h3 id="formTitle">新しい資材を足す</h3>
     <label for="fSheet">種類</label>
     <select id="fSheet"></select>
@@ -357,12 +360,12 @@ body.stockReady .titleRow h1{display:flex;align-items:center;gap:8px}
 
 <script charset="utf-8" src="https://static.worksmobile.net/static/wm/woff/edge/3.7.4/sdk.js"></script>
 <script src="config.js"></script>
-<script src="stock.js?c=26"></script>
+<script src="stock.js?c=27"></script>
 <script src="device.js?c=8"></script>
-<script src="materials.js?c=26"></script>
+<script src="materials.js?c=27"></script>
 <script src="snd.js?c=8"></script>
-<script src="receipt.js?c=26"></script>
-<script src="lessons.js?c=1222"></script>
+<script src="receipt.js?c=27"></script>
+<script src="lessons.js?c=1223"></script>
 <script>
 {
   const $ = id => document.getElementById(id);
@@ -385,10 +388,13 @@ body.stockReady .titleRow h1{display:flex;align-items:center;gap:8px}
     }finally{clearTimeout(timer)}
   }
 
-  const ERR = { duplicate_id:'同じ番号の資材が複数あります。管理者にお知らせください。',capacity:'倉庫で使える品目番号が足りません。管理者にお知らせください。', changed:'ほかの人が更新しました。最新の数を確認してください。',busy:'処理が終わってから操作してください。',unavailable:'接続を確認できません。もう一度読み込んでください。',uncertain:'数を再入力する前に最近の記録を確認してください。', not_signed_in: 'ラインワークスから開いてください', not_member: 'ラインワークスのログインが切れました。開き直してください', other_company: 'この会社の人だけが使えます', below_zero: '0より少なくはできません', no_item: 'その品目が見つかりません（だれかが消したかもしれません）', bad_delta: '数の指定が正しくありません',
+  const ERR = { offline:'通信できないため、保存していません。電波の良い所でもう一度お試しください。',duplicate_id:'同じ番号の資材が複数あります。管理者にお知らせください。',capacity:'倉庫で使える品目番号が足りません。管理者にお知らせください。', changed:'ほかの人が更新しました。最新の数を確認してください。',busy:'処理が終わってから操作してください。',unavailable:'接続を確認できません。もう一度読み込んでください。',uncertain:'数を再入力する前に最近の記録を確認してください。', not_signed_in: 'ラインワークスから開いてください', not_member: 'ラインワークスのログインが切れました。開き直してください', other_company: 'この会社の人だけが使えます', below_zero: '0より少なくはできません', no_item: 'その品目が見つかりません（だれかが消したかもしれません）', bad_delta: '数の指定が正しくありません',
     duplicate: '同じ種類・品名・規格のものが、もうあります', need_name: '種類と品名を入れてください', too_long: '文字が長すぎます', bad_qty: '数は0〜9999で入れてください' };
   const label = s => tidy(s).replace(/^資材管理表\s*/, '').replace(/^[（(](.*)[）)]$/, '$1') || tidy(s);
   const errText = e => e.detail||ERR[e.message]||'通信結果を確認できません。最近の記録を確認してください。';
+
+  // 読み込みの失敗を「記録を確かめて」と言わない。
+  const readText = e => ERR[e.message]?errText(e):ERR.unavailable;
 
   const cue = name => window.StockSnd?.play?.(name);
   const beginCue = () => window.StockSnd?.begin?.() ?? (()=>{});
@@ -411,7 +417,8 @@ body.stockReady .titleRow h1{display:flex;align-items:center;gap:8px}
         if(['uncertain','changed','no_item'].includes(e.message)){setTimeout(()=>{tools.close();render();toast(errText(e),null,true);refreshLater()},50)}
         throw e;
       }
-      locate(result.ok[0].x);render();toast(what(x)+'　残り '+result.ok[0].x.qty+directory.unit(x),()=>undoSent(result.ok));
+      if(!searching)locate(result.ok[0].x);
+      render();toast(what(x)+'　残り '+result.ok[0].x.qty+directory.unit(x),()=>undoSent(result.ok));
     },
     search(x){locate(x);render()
     },
@@ -481,7 +488,7 @@ body.stockReady .titleRow h1{display:flex;align-items:center;gap:8px}
   menu.append($('me'))
   $('new').onclick=()=>{menu.close();tools.guard(()=>openForm(null))}
   const dialog=document.createElement('dialog')
-  dialog.id='inspectSpec';dialog.className='stockDialog'
+  dialog.id='inspectSpec';dialog.className='stockDialog';dialog.setAttribute('aria-label','資材の案内')
   document.body.append(dialog)
   const isOpen=tools.opened,closeTools=tools.close
   tools.opened=()=>dialog.open||isOpen()
@@ -551,7 +558,7 @@ body.stockReady .titleRow h1{display:flex;align-items:center;gap:8px}
       const keys=[...new Set(rows.map(at))]
       if(!keys.length)break
       const weight=k=>ranks.get(JSON.stringify([...path,k]))||0
-      const available=new Set(rows.filter(x=>x.qty>0).map(at))
+      const available=new Set(rows.filter(stocked).map(at))
       keys.sort((a,b)=>weight(b)-weight(a)||Number(available.has(b))-Number(available.has(a)))
       const current=keys.includes(wanted[d])?wanted[d]:keys[0]
       if(!d||keys.length>1)levels.push({d,keys,current})
@@ -578,10 +585,13 @@ body.stockReady .titleRow h1{display:flex;align-items:center;gap:8px}
       }
       els.push(line)
     }
+    const railKey=r=>[...r.children].map(b=>b.dataset.level+b.dataset.s+b.getAttribute('aria-pressed')).join('|')
+    const slid=new Map([...nav.querySelectorAll('.rail')].map(r=>[railKey(r),r.scrollLeft]))
     nav.replaceChildren(...els)
     for(const rail of nav.querySelectorAll('.rail')){
       const b=rail.querySelector('[aria-pressed="true"]')
-      if(b&&b.offsetLeft+b.offsetWidth>rail.clientWidth)rail.scrollLeft=Math.max(0,b.offsetLeft-20)
+      if(slid.has(railKey(rail)))rail.scrollLeft=slid.get(railKey(rail))
+      else if(b&&b.offsetLeft+b.offsetWidth>rail.clientWidth)rail.scrollLeft=Math.max(0,b.offsetLeft-20)
     }
     return rows
   }
@@ -601,13 +611,19 @@ body.stockReady .titleRow h1{display:flex;align-items:center;gap:8px}
   }
   // ---- 検索：品名の絵 → サイズ。文字でも探せる ----
   let found='',foundSize='',seeZero=false,allTiles=false,scrollBack=0
-  const seen=new Set(),nameOf=x=>JSON.stringify([x.sheet,x.name]),sizeOf=x=>tidy(x.spec)||'規格なし'
+  // ＋−で0になったり0から増えたりしても、押している行の場所を変えない。
+  // 並べ直すのは、分類・検索・画面を切り替えた時だけ。
+  const placed=new Map(),placeKey=x=>JSON.stringify([x.sheet,x.name,x.spec])
+  let placedView=''
+  const stocked=x=>placed.get(placeKey(x))??x.qty>0
+  const place=x=>{if(!placed.has(placeKey(x)))placed.set(placeKey(x),x.qty>0)}
+  const nameOf=x=>JSON.stringify([x.sheet,x.name]),sizeOf=x=>tidy(x.spec)||'規格なし'
   function groupsOf(rows){
     const map=new Map()
     for(const x of rows){const k=nameOf(x);if(!map.has(k))map.set(k,[]);map.get(k).push(x)}
     return map
   }
-  function resetFind(){found=foundSize='';seeZero=allTiles=false;seen.clear()}
+  function resetFind(){found=foundSize='';seeZero=allTiles=false;placed.clear()}
   function tilesHTML(){
     const today=directory.day(Date.now()),ranks=directory.usage(directoryRows,events,today)
     const use=x=>ranks.get(JSON.stringify([x.section,...x.tree]))||0
@@ -621,19 +637,19 @@ body.stockReady .titleRow h1{display:flex;align-items:center;gap:8px}
     if(!q)return tilesHTML()
     let hits=found?directoryRows.filter(x=>nameOf(x)===found):directoryRows.filter(x=>directory.search(x,q))
     // 倉庫にある物が1つの品名に決まれば、サイズを並べる。
-    const near=hits.filter(x=>x.qty>0||seen.has(x.id)),main=near.length?near:hits
+    const near=hits.filter(stocked),main=near.length?near:hits
     let out=''
     if(groupsOf(main).size===1){
       const all=directoryRows.filter(x=>nameOf(x)===nameOf(main[0]))
-      const chips=(all.length>12?all.filter(x=>x.qty>0):all).slice().sort((a,b)=>sorter.compare(a.spec,b.spec))
+      const chips=(all.length>12?all.filter(stocked):all).slice().sort((a,b)=>sorter.compare(a.spec,b.spec))
       if(chips.length>1)out+='<div class="findSizes">'+chips.map(x=>'<button type="button" data-size="'+esc(x.id)+'" aria-pressed="'+(found?foundSize===sizeOf(x):main.length===1&&main[0].id===x.id)+'">'+esc(tidy(x.spec)||'規格なし')+'</button>').join('')+'</div>'
       if(foundSize)hits=hits.filter(x=>sizeOf(x)===foundSize)
     }
     const order=(a,b)=>sorter.compare(a.name,b.name)||sorter.compare(a.spec,b.spec)
     // 数を0にした直後の物は、押し間違いを直せるようにその場に残す。
-    const have=hits.filter(x=>x.qty>0||seen.has(x.id)).sort(order),none=hits.filter(x=>!x.qty&&!seen.has(x.id)).sort(order)
+    const have=hits.filter(stocked).sort(order),none=hits.filter(x=>!stocked(x)).sort(order)
     const sheets=new Map();for(const x of hits)sheets.set(x.name,(sheets.get(x.name)||new Set()).add(x.sheet))
-    const card=rows=>'<section class="tag">'+rows.slice(0,pageSize).map(x=>{if(x.qty>0)seen.add(x.id);return drawStockRow(x,sheets.get(x.name).size>1?'both':'name')}).join('')+'</section>'+(rows.length>pageSize?'<button type="button" id="nextRows">続きを表示</button>':'')
+    const card=rows=>'<section class="tag">'+rows.slice(0,pageSize).map(x=>{place(x);return drawStockRow(x,sheets.get(x.name).size>1?'both':'name')}).join('')+'</section>'+(rows.length>pageSize?'<button type="button" id="nextRows">続きを表示</button>':'')
     if(have.length)out+=card(have)
     if(none.length)out+=seeZero||!have.length?card(none):'<button type="button" class="findFold" id="moreZero">在庫0の'+none.length+'件も見る</button>'
     if(!hits.length)out+='<p class="findNone">見つかりません</p><button type="button" id="createItem">「'+esc(q)+'」を登録</button>'
@@ -652,11 +668,14 @@ body.stockReady .titleRow h1{display:flex;align-items:center;gap:8px}
     directoryRows=directory.browse(items)
     byReference=new Map(directoryRows.map(x=>[x.id,x]))
     let out=''
-    if(searching)out=searchHTML(q)
+    if(searching){placedView='';out=searchHTML(q)}
     else{
       const rows=branches(directoryRows)
-      rows.sort((a,b)=>Number(!a.qty)-Number(!b.qty)||sorter.compare(a.spec,b.spec))
-      const zeros=rows.filter(x=>!x.qty).length
+      const here=JSON.stringify(trail)
+      if(here!==placedView){placedView=here;placed.clear()}
+      rows.forEach(place)
+      rows.sort((a,b)=>Number(!stocked(a))-Number(!stocked(b))||sorter.compare(a.spec,b.spec))
+      const zeros=rows.filter(x=>!stocked(x)).length
       if(rows.length){
         const first=rows[0]
         out+='<section class="tag"><h2>'+(first.j?jHeading(first):tools.heading(first))+'</h2>'
@@ -672,7 +691,11 @@ body.stockReady .titleRow h1{display:flex;align-items:center;gap:8px}
     }
     $('main').removeAttribute('aria-busy');$('main').innerHTML=out
     if($('nextRows'))$('nextRows').onclick=()=>{pageSize+=70;renderList()}
-    if($('createItem'))$('createItem').onclick=()=>tools.guard(()=>{openForm(null);$('fName').value=q})
+    if($('createItem'))$('createItem').onclick=()=>tools.guard(()=>{openForm(null)
+      // 「アンカーM10」「エルボ 25」は、品名とサイズに分けて入れる。
+      const m=q.match(/^(.*[－-]\d+)[\s　]+((?:M|Φ|φ)?\d+[\dA-Za-z×xX*.\/]*)$/)||q.match(/^(.*?[^\d\s－-])[\s　]*((?:M|Φ|φ)?\d+[\dA-Za-z×xX*.\/]*)$/)
+      $('fName').value=m?m[1]:q;if(m){$('fSpec').value=m[2];$('fSpec').dispatchEvent(new Event('input'))}
+    })
     if(!searching)return
     const redraw=fn=>()=>{fn();pageSize=70;renderList();cue('select')}
     if($('moreTiles'))$('moreTiles').onclick=redraw(()=>{allTiles=true})
@@ -714,13 +737,14 @@ body.stockReady .titleRow h1{display:flex;align-items:center;gap:8px}
     return (d.getMonth() + 1) + '/' + d.getDate() + ' ' + d.getHours() + ':' + String(d.getMinutes()).padStart(2, '0');
   }
 
-  async function renderLog() {
+  async function renderLog(quiet) {
     tools.access(true, false);
     const ticket=++historyRun;
-    logArmed = null; $('main').innerHTML = '<p class="msg">' + SPIN + '読み込み中…</p>';
+    if(!quiet){logArmed = null; $('main').innerHTML = '<p class="msg">' + SPIN + '読み込み中…</p>'}
     try {
       const j = await api({ action: 'history', limit: 50 });
-      if(view!=='log'||ticket!==historyRun)return;
+      if(view!=='log'||ticket!==historyRun||quiet&&logArmed)return;
+      const top=window.scrollY;
       const retired=new Set();
       const line = r => {
         const code=eventKey(r.id,r.at),invalid=retired.has(r.id);
@@ -739,7 +763,12 @@ body.stockReady .titleRow h1{display:flex;align-items:center;gap:8px}
       $('main').innerHTML = j.rows.length ? '<div class="log enter">' + j.rows.map(r =>
         '<div><span class="t">' + esc(when(r.at)) + '　' + esc(r.who) + '</span><br>' + line(r) + '</div>').join('') + '</div>'
         : '<p class="empty">まだ記録はありません</p>';
-    } catch (e) { if(view!=='log'||ticket!==historyRun)return; $('main').innerHTML = '<p class="msg">' + esc(errText(e)) + '</p>'; }
+      if(quiet){$('main').querySelector('.enter')?.classList.remove('enter');window.scrollTo(0,top)}
+    } catch (e) {
+      if(view!=='log'||ticket!==historyRun||quiet&&$('main').querySelector('.log,.empty'))return;
+      $('main').innerHTML = '<p class="msg">' + esc(readText(e)) + '</p><button type="button" id="retryLog">もう一度読み込む</button>';
+      $('retryLog').onclick=()=>renderLog();
+    }
   }
 
   function render() { view === 'list' ? renderList() : ($('chips').innerHTML = '', renderLog()); }
@@ -770,7 +799,7 @@ body.stockReady .titleRow h1{display:flex;align-items:center;gap:8px}
   // ± は表示をすぐ変え、連打分をまとめて順番に保存する。結果不明の再送はしない。
   const pending=new Map()
   const what=x=>tidy(x.name)+' '+tidy(x.spec)
-  let confirming=false,idleTimer
+  let confirming=false,idleTimer,later=null
   function showConfirm(){ $('syncState').textContent='保存中…' }
   function hideConfirm(){ $('syncState').textContent='' }
   function tap(id,d){
@@ -783,7 +812,11 @@ body.stockReady .titleRow h1{display:flex;align-items:center;gap:8px}
       job={id,base:{...ref},target:ref.qty}
     }
     const n=job.target+d
-    if(n<0||n>9999||Math.abs(n-job.base.qty)>50){cue('error');return}
+    if(n<0||n>9999||Math.abs(n-job.base.qty)>50){
+      cue('error')
+      if(n>=0&&n<=9999)toast('一度に変えられるのは50個までです。保存を待ってから続けてください。',null,true)
+      return
+    }
     hasInput=true;pending.set(id,job);job.target=n
     const q=document.querySelector('.qty[data-q="'+CSS.escape(id)+'"]')
     if(q){
@@ -805,14 +838,14 @@ body.stockReady .titleRow h1{display:flex;align-items:center;gap:8px}
     if(confirming||!pending.size)return
     clearTimeout(idleTimer)
     confirming=true
-    let failure
+    let failure,left=[]
     try{
       while(pending.size){
         const [original,job]=pending.entries().next().value
         const b=job.base,target=job.target,d=target-b.qty
         if(!d){pending.delete(original);continue}
         const current=rowFor(b.id)
-        if(!current||current.name!==b.name||current.sheet!==b.sheet||current.spec!==b.spec||current.qty!==b.qty)throw Error('changed')
+        if(!current||current.name!==b.name||current.sheet!==b.sheet||current.spec!==b.spec||current.qty!==b.qty)throw Object.assign(Error('changed'),{unsaved:true})
         const result=await send([{id:b.id,d}])
         if(result.failed.length||result.ok.length!==1)throw result.error||Error('unavailable')
         const saved=result.ok[0].x
@@ -820,23 +853,45 @@ body.stockReady .titleRow h1{display:flex;align-items:center;gap:8px}
         job.base={...saved}
         if(job.target===target)pending.delete(original)
       }
-    }catch(e){failure=e;pending.clear()}
+    }catch(e){
+      failure=e;left=[...pending.values()].filter(j=>j.target!==j.base.qty).map(j=>what(j.base));pending.clear()
+    }
     finally{confirming=false;hideConfirm()}
     render()
     if(failure){
       cue('error')
-      toast('保存結果を「最近の記録」で確認してください。'+errText(failure),null,true)
+      // 送る前に止まった分は、保存していないと言い切れる。
+      if(failure.unsaved&&left.length)toast(left[0]+(left.length>1?'など'+left.length+'品':'')+'は保存していません。'+(failure.message==='offline'?'電波の良い所でもう一度押してください。':errText(failure)),null,true)
+      else toast(failure.detail||'保存結果を「最近の記録」で確認してください。'+errText(failure),null,true)
+      later=null
       await load()
     }
+    const next=later;later=null
+    if(!next||performance.now()-next.at>5000)return
+    const {level,s,q,detail}=next.b.dataset
+    const same=q!=null?v=>v.dataset.q===q:detail!=null?v=>v.dataset.detail===detail:level!=null?v=>v.matches('.chip')&&v.dataset.level===level&&v.dataset.s===s:null
+    const b=next.b.isConnected?next.b:same&&[...document.querySelectorAll('#main button,.chip')].find(same)
+    b?.click?.()
   }
   document.addEventListener('visibilitychange',()=>{if(document.hidden)flushSteps()})
   window.addEventListener('pagehide',flushSteps)
   window.addEventListener('beforeunload',e=>{if(pending.size||sending){e.preventDefault();e.returnValue=''}})
+  let hit=null,shutAt=null
+  document.addEventListener('close',()=>{if(hit)shutAt={...hit,at:performance.now()}},true)
+  document.addEventListener('click',e=>{
+    if(!e.isTrusted||!e.detail)return
+    if(shutAt&&performance.now()-shutAt.at<500&&Math.hypot(e.clientX-shutAt.x,e.clientY-shutAt.y)<60&&!e.target.closest('dialog[open],#toast')){
+      e.stopImmediatePropagation();e.preventDefault();return
+    }
+    hit={x:e.clientX,y:e.clientY}
+  },true)
   document.addEventListener('click',e=>{
     if(!pending.size)return
     const b=e.target.closest('button,select,input')
     if(!b||b.matches('#main button[data-id]'))return
-    e.stopImmediatePropagation();e.preventDefault();showConfirm();flushSteps()
+    e.stopImmediatePropagation();e.preventDefault();showConfirm()
+    if(e.isTrusted)later={b,at:performance.now()}
+    flushSteps()
   },true)
 
 
@@ -855,7 +910,9 @@ body.stockReady .titleRow h1{display:flex;align-items:center;gap:8px}
     if(max+adds>999)throw Error('capacity');
   }
   async function checkRecord(current){
-    const fresh=uniqueRows((await api({action:'list'})).items);
+    let reply;
+    try{reply=await api({action:'list'})}catch(e){if(!ERR[e.message])e.unsaved=true;throw e}
+    const fresh=uniqueRows(reply.items);
     if(!current){checkCapacity(fresh,1);return fresh}
     if(!sameStock(current,fresh.find(x=>x.id===current.id))){
       items=fresh;sortItems();render();
@@ -883,9 +940,13 @@ body.stockReady .titleRow h1{display:flex;align-items:center;gap:8px}
     savedPhotos.delete(photo);savedPhotos.set(photo,{state,time:now});
     try{localStorage.setItem(photoStorage,JSON.stringify([...savedPhotos].slice(-120)))}catch{}
   }
+  function forgetPhoto(photo){
+    markPhoto(photo);savedPhotos.delete(photo);
+    try{localStorage.setItem(photoStorage,JSON.stringify([...savedPhotos].slice(-120)))}catch{}
+  }
   async function send(list,order=null){
     const ok=[],failed=[];
-    if(sending||reading||!list.length)return {ok,failed:list,error:Error('busy')};
+    if(sending||reading||!list.length)return {ok,failed:list,error:Object.assign(Error('busy'),{unsaved:true})};
     sending=true;
     let error=null,started=false,partial=0,index=0,current=null;
     try{
@@ -933,7 +994,9 @@ body.stockReady .titleRow h1{display:flex;align-items:center;gap:8px}
       }
       if(order)markPhoto(order.photo,'done');
     }catch(e){
-      error=e;
+      const known=ERR[e.message]||['duplicate_photo','bad_delta','no_item'].includes(e.message);
+      error=!started&&(!known||e.message==='unavailable')?Error('offline'):e;
+      if(!started)error.unsaved=true;
       failed.push(...list.slice(index));
       if(started){
         // 通信が切れた場合もサーバーでは保存が完了している可能性がある。
@@ -959,7 +1022,7 @@ body.stockReady .titleRow h1{display:flex;align-items:center;gap:8px}
     if(r.error){if(r.error.message!=='duplicate_photo')render();throw r.error}
     searching=false;sheetFilter='';$('q').value='';render();window.scrollTo(0,0);
     // 1回50個までの決まりの中で戻せる時だけ、取り消しを出す。
-    return {undo:r.ok.every(v=>v.d<=50)?()=>undoSent(r.ok):null};
+    return {undo:r.ok.every(v=>v.d<=50)?async()=>{if(await undoSent(r.ok))forgetPhoto(data.photo)}:null};
   }
 
   // 確定した直後の「取り消し」：逆の数を送る（これも記録に残る）
@@ -972,13 +1035,15 @@ body.stockReady .titleRow h1{display:flex;align-items:center;gap:8px}
     done.ok.forEach(v => bump(v.x.id, -v.d));
     if (done.failed.length) toast('元に戻せなかったものがあります（' + errText(done.error) + '）', null, true);
     else toast('元に戻しました');
+    return !done.failed.length;
   }
 
   // 「最近の記録」から戻す：その時の増減の逆を送る。押し間違い防止に2回押し
-  let logArmed = null;
+  let logArmed = null, armedAt = 0;
   $('main').addEventListener('click', async e => {
     const b = e.target.closest('button[data-rev]'); if (!b||!b.isConnected||sending||busy.size||restored.has(b.dataset.event))return;
-    if (logArmed !== b) { if(logArmed){logArmed.textContent='戻す';logArmed.classList.remove('armed')} logArmed = b; b.textContent = 'もう一度押すと戻す'; b.classList.add('armed'); cue('confirm'); return; }
+    if (logArmed !== b) { if(logArmed){logArmed.textContent='戻す';logArmed.classList.remove('armed')} logArmed = b; armedAt = performance.now(); b.textContent = 'もう一度押すと戻す'; b.classList.add('armed'); cue('confirm'); return; }
+    if (performance.now() - armedAt < 450) return;
     logArmed = null;hideToast(); busyBtn(b, true);busy.add(b.dataset.rev);
     const finishSound=beginCue();
     try {
@@ -988,8 +1053,9 @@ body.stockReady .titleRow h1{display:flex;align-items:center;gap:8px}
       if(done.error||!done.ok.length)throw done.error||Error('uncertain');
       rememberReverse(b.dataset.event);
       finishSound('undone');toast('元に戻しました（'+b.dataset.w+'：'+done.ok[0].x.qty+'）');
-      renderLog();
-    } catch (err) { finishSound('error'); busyBtn(b, false, '戻す');toast(errText(err),null,true);renderLog(); }finally{busy.delete(b.dataset.rev)}
+      b.replaceWith('　取り消し済み');
+      renderLog(true);
+    } catch (err) { finishSound('error'); busyBtn(b, false, '戻す');b.classList.remove('armed');toast(errText(err),null,true);renderLog(true); }finally{busy.delete(b.dataset.rev)}
   });
   // 押した所から波が広がる
   document.addEventListener('pointerdown', e => {
@@ -1002,7 +1068,7 @@ body.stockReady .titleRow h1{display:flex;align-items:center;gap:8px}
 
   // ---- 品目を足す・直す・消す（だれでも。記録に残る） ----
   const NEW = '__new__';
-  let editing = null, delArmed = false;
+  let editing = null, delArmed = false, delAt = 0;
   function fillSheets(selected) {
     const sheets = [...new Set(items.map(x => x.sheet))];
     if(selected&&!sheets.includes(selected))sheets.push(selected)
@@ -1033,12 +1099,24 @@ body.stockReady .titleRow h1{display:flex;align-items:center;gap:8px}
     hideToast(); $('sheet').classList.add('on'); $('sheet').setAttribute('aria-hidden', 'false'); cue('open');
     setTimeout(()=>{if($('sheet').classList.contains('on'))(item?$('fSpec'):$('fSheetNew').hidden?$('fName'):$('fSheetNew')).focus()},50);
   }
-  function closeForm() { $('sheet').classList.remove('on'); $('sheet').setAttribute('aria-hidden', 'true'); editing = null; }
+  function closeForm() { if(hit&&$('sheet').classList.contains('on'))shutAt={...hit,at:performance.now()}; $('sheet').classList.remove('on'); $('sheet').setAttribute('aria-hidden', 'true'); editing = null; }
   function sortItems() { items.sort((a, b) => a.order - b.order); }
 
   $('fSheet').addEventListener('change', () => { $('fSheetNew').hidden = $('fSheet').value !== NEW; if (!$('fSheetNew').hidden) $('fSheetNew').focus(); fillNames(); });
   $('fCancel').addEventListener('click', ()=>{closeForm();cue('back')});
+  document.addEventListener('keydown',e=>{
+    if(!$('sheet').classList.contains('on')||document.querySelector('dialog[open]')||e.isComposing)return;
+    if(e.key==='Escape'&&!$('fCancel').disabled&&!$('fDel').disabled){e.preventDefault();$('fCancel').click();return}
+    if(e.key!=='Tab')return;
+    const all=[...$('form').querySelectorAll('button,input,select')].filter(b=>!b.disabled&&b.getClientRects().length),end=e.shiftKey?all[0]:all.at(-1);
+    if(document.activeElement===end||!$('form').contains(document.activeElement)){e.preventDefault();(e.shiftKey?all.at(-1):all[0])?.focus()}
+  });
   $('sheet').addEventListener('click', e => { if (!$('fCancel').disabled && e.target === $('sheet')) { closeForm(); cue('back'); } });
+  function stale(err){
+    if(err.message!=='changed'||!editing)return false;
+    closeForm();toast(errText(err),null,true);return true;
+  }
+  const formText=err=>err.unsaved?ERR.offline:errText(err);
   $('form').addEventListener('submit', async e => {
     e.preventDefault();
     if(delArmed || $('fOk').disabled || $('fDel').disabled) return;
@@ -1068,12 +1146,13 @@ body.stockReady .titleRow h1{display:flex;align-items:center;gap:8px}
       }
       if(!editing){sheetFilter=body.sheet;$('q').value=''}
       locate(items.find(x=>x.sheet===body.sheet&&x.name===body.name&&String(x.spec)===body.spec));finishSound(editing?'changed':'saved'); closeForm(); render();
-    } catch (err) { finishSound('error'); $('fErr').textContent = errText(err); }
+    } catch (err) { finishSound('error'); if(!stale(err))$('fErr').textContent = formText(err); }
     finally { $('fCancel').disabled=false;busyBtn($('fOk'), false); }
   });
   $('fDel').addEventListener('click', async () => {
     if (!editing || $('fOk').disabled || $('fDel').disabled) return;
-    if (!delArmed) {delArmed=true;cue('confirm');$('fOk').hidden=true;$('fNote').textContent=what(editing)+'　残り '+editing.qty+' 個の行を削除します。記録は残ります。';$('fDel').textContent='削除を確定';return}
+    if (!delArmed) {delArmed=true;cue('confirm');$('fOk').hidden=true;delAt=performance.now();$('fNote').textContent=what(editing)+'　残り '+editing.qty+' 個の行を削除します。記録は残ります。';$('fDel').textContent='削除を確定';return}
+    if(performance.now()-delAt<450)return;
     const finishSound=beginCue();
     $('fCancel').disabled=true;
     $('fDel').disabled = true;
@@ -1083,7 +1162,7 @@ body.stockReady .titleRow h1{display:flex;align-items:center;gap:8px}
       const what = tidy(editing.name) + ' ' + tidy(editing.spec);
       items = items.filter(i => i.id !== editing.id);
       finishSound('changed'); closeForm(); render(); toast('削除しました（' + what + '）');
-    } catch (err) { finishSound('error'); $('fErr').textContent = errText(err); }
+    } catch (err) { finishSound('error'); if(!stale(err))$('fErr').textContent = formText(err); }
     finally { $('fCancel').disabled=false;$('fDel').disabled = false; }
   });
 
@@ -1542,12 +1621,16 @@ body.stockReady .titleRow h1{display:flex;align-items:center;gap:8px}
     document.body.append(d);d.showModal()
   }
   $('undo').addEventListener('click', () => { if($('undo').hidden||!$('toast').classList.contains('on'))return; const u=lastUndo; hideToast(); if(u)u(); });
-  $('tabList').addEventListener('click', () => { if(view!=='list')cue('slide'); view = 'list'; animateNext = true; $('tabList').setAttribute('aria-selected', true); $('tabLog').setAttribute('aria-selected', false); render(); });
+  $('tabList').addEventListener('click', () => { if(view!=='list')cue('slide'); logArmed=null; placedView=''; view = 'list'; animateNext = true; $('tabList').setAttribute('aria-selected', true); $('tabLog').setAttribute('aria-selected', false); render(); });
   $('tabLog').addEventListener('click', () => { if(view!=='log')cue('slide'); view = 'log'; $('tabLog').setAttribute('aria-selected', true); $('tabList').setAttribute('aria-selected', false); render(); });
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && token && !editing && !sortDraft && !pending.size && !confirming) load(); });
 
-  let ready=false;
+  const WAITING='通信待ち…';
+  let ready=false,lost=false;
+  setInterval(()=>{if(lost&&!document.hidden)load()},20000);
+  window.addEventListener('online',()=>{if(lost)load()});
   async function load() {
+    if(view==='log'&&logArmed)return;
     if(reading||sending||confirming||pending.size||busy.size||tools.opened()||sortDraft||$('sheet').classList.contains('on'))return;
     const generation=++readGeneration;
     reading=true;
@@ -1557,9 +1640,14 @@ body.stockReady .titleRow h1{display:flex;align-items:center;gap:8px}
       if(generation!==readGeneration)return;
       if(sending||pending.size||confirming||tools.opened()||$('sheet').classList.contains('on'))return;
       ready=true;items = j.items.sort((a, b) => a.order - b.order);
+      lost=false;if($('syncState').textContent===WAITING)hideConfirm();
       $('me').textContent = j.me + ' さんとして記録します';
-      render();
-    } catch (e) {if(generation!==readGeneration)return;ready=false;tools.access(false);$('main').innerHTML='<p class="msg">'+esc(errText(e))+'</p><button type="button" id="retryList">もう一度読み込む</button>';$('retryList').onclick=()=>load()}
+      if(view==='log')renderLog(true);else render();
+    } catch (e) {
+      if(generation!==readGeneration)return;
+      lost=!['not_signed_in','not_member','other_company','duplicate_id'].includes(e.message);
+      if(ready&&lost){$('syncState').textContent=WAITING;return}
+      ready=false;tools.access(false);$('main').innerHTML='<p class="msg">'+esc(readText(e))+'</p><button type="button" id="retryList">もう一度読み込む</button>';$('retryList').onclick=()=>load()}
     finally{if(generation===readGeneration)reading=false}
   }
 
