@@ -134,7 +134,7 @@
      if(kind==='safari')list.push(['<i class="odOn"></i>','ウェブアプリとして開く','表示されたらオンにする'])
      list.push(end)
      panel.innerHTML=(showMenu?menu:'')+row(list,showMenu?1:0).replace('class="homeGo"','class="homeGo odCompact"')+
-       '<p class="odAfter">追加したら、ホームの青いアイコンを開いて<br>初回だけ4桁を入力します。</p>'+help(appleHelp,'')
+       '<p class="odAfter">追加したら、ホームの青いアイコンを開いて<br>最初の1回だけ番号を入れます。</p>'+help(appleHelp,'')
    }
    else if(kind==='chrome')panel.innerHTML=row([shared('アドレス欄の右はし'),put,end])+help(appleHelp,'Safari')
    else panel.innerHTML=(kind==='android'?here('up'):'')+row([[dots(true),kind==='android'?'右上の「︙」':'メニューを開く',kind==='android'?'':'「︙」や「≡」'],[plus,'ホーム画面に追加','「アプリをインストール」のことも'],['追加','追加','「インストール」のことも']])+help('項目が無い時は、Chromeで開いてください。','Chrome')
@@ -198,7 +198,7 @@
      again.onclick=()=>{added=false;changed()}
      changed=()=>{
        go.hidden=!added
-       if(added){title.textContent='ホーム画面に置けました';panel.innerHTML='<p class="homeSub">ホームの青いアイコンを開き、初回だけLINE WORKSで4桁を確認します。</p>';again.hidden=false;return}
+       if(added){title.textContent='ホーム画面に置けました';panel.innerHTML='<p class="homeSub">ホームの青いアイコンを開き、最初の1回だけ番号を入れます。</p>';again.hidden=false;return}
        again.hidden=true
        if(pending){
          title.textContent='押すと置けます'
@@ -276,7 +276,7 @@
      const steps=$('homeSteps'),way=embedded()?(field&&!ctx.works?['LINE','トーク','リンク']:['LINE WORKS','掲示板','リンク']):null
      if(failed||!way&&!direct())walkthrough(steps,t,failed)
      else steps.innerHTML='<div class="homeWhy">'+(way?'<div><b>いま</b><span class="path">'+way.map(w=>'<span>'+w+'</span>').join('›')+'</span></div>':'')+'<div class="new"><b>置くと</b><span class="path"><img alt="" src="app-192.png">登録後は1回で開く</span></div></div>'
-     $('homeInstall').querySelector('small').textContent=direct()?'':(apple?'Safari':'ブラウザ')+'で追加後、初回だけ4桁を確認'
+     $('homeInstall').querySelector('small').textContent=direct()?'':(apple?'Safari':'ブラウザ')+'で追加後、最初の1回だけ番号を入れます'
      if(!dialog.open)dialog.showModal()
      paint()
    }

@@ -6,21 +6,27 @@ body.odPairing #main{display:block;margin:0 auto;max-width:460px;padding:calc(18
 #odPair header{background:transparent;color:#14395b;display:flex;gap:12px;align-items:center;font-weight:750;position:static;padding:0;font-size:18px;box-shadow:none}
 #odPair header img{border-radius:12px}
 #odPair h1{font-size:clamp(21px,6vw,26px);line-height:1.35;margin:24px 0 8px;letter-spacing:.01em}
-#odPair p,#odPaste p{margin:0 0 16px;color:#405d77;line-height:1.55}
+#odPair p{margin:0 0 16px;color:#405d77;line-height:1.55}
 #odPair small,#odPair .odHint{display:block;font-size:14px;color:#46627b;margin:8px 0 0}
 #odPair .odStep{background:white;border:1px solid #d2e0ee;border-radius:19px;display:grid;grid-template-columns:30px minmax(0,1fr);align-items:start;gap:10px;padding:16px 15px;margin:12px 0}
 #odPair .odStep b{display:grid;place-items:center;border-radius:50%;background:#155da6;color:white;font-size:16px;line-height:30px}
 #odPair label,#odPair strong{display:block;font-size:17px;line-height:30px;font-weight:750}
-#odPair .odGo,#odPair button,#odNext,#odForget{display:flex;align-items:center;justify-content:center;min-height:48px;width:100%;padding:10px;border:0;border-radius:13px;color:#14528f;background:#deedfc;text-decoration:none;font:inherit;font-weight:700;margin:10px 0 0;cursor:pointer}
+#odPair .odGo,#odPair button,#odIssue,#odForget{display:flex;align-items:center;justify-content:center;min-height:48px;width:100%;padding:10px;border:0;border-radius:13px;color:#14528f;background:#deedfc;text-decoration:none;font:inherit;font-weight:700;margin:10px 0 0;cursor:pointer}
 #odPair .odGo{background:#155da6;color:white;min-height:54px}
 #odPair button:disabled,#odForget:disabled{opacity:.6}
-#odPair input,#odPaste input{border-radius:12px;border:1px solid #92b6db;background:#f8fbff;color:#133757;width:100%;padding:8px;font-size:16px}
+#odPair input{border-radius:12px;border:1px solid #92b6db;background:#f8fbff;color:#133757;width:100%;padding:8px;font-size:16px}
 #odPair #odCode,#odDigits{display:block;font:700 32px/1.5 ui-monospace,monospace;letter-spacing:.27em;text-indent:.27em;text-align:center;margin:9px 0 0;padding:4px 0;min-height:54px}
 #odDigits{padding:18px 0;font-size:44px;background:#fff;border-radius:18px;margin:16px 0;color:#155da6}
 #odDigits.odExpired{font-size:20px;letter-spacing:0}
-#odPair #odNote,#odPaste p{margin:8px 0 0;font-weight:600;font-size:14px;color:#994322}
-#odPair #odNote:empty,#odPaste p:empty{display:none}
-#odPair summary,#odPaste summary{padding:13px 2px;color:#155da6;font-weight:700;min-height:46px;cursor:pointer}
+#odPair #odNote{margin:8px 0 0;font-weight:600;font-size:14px;color:#994322}
+#odPair #odNote:empty{display:none}
+#odPair summary{padding:13px 2px;color:#155da6;font-weight:700;min-height:46px;cursor:pointer}
 #odForget{color:#51647c;background:transparent;font-size:14px;font-weight:600}
-#odPair :focus-visible,#odPaste :focus-visible{outline:3px solid #156ac0;outline-offset:3px}
+#odPair :focus-visible{outline:3px solid #156ac0;outline-offset:3px}
 @media(max-width:350px){#odPair .odStep{padding:12px 10px;gap:6px}#odPair label,#odPair strong{font-size:16px}}
+#odPair .odPath{display:flex;flex-wrap:wrap;align-items:center;gap:6px;list-style:none;margin:0;padding:0;grid-column:1/-1;font-size:14px;font-weight:700;color:#155da6}
+#odPair .odPath li{display:flex;align-items:center;min-height:36px;padding:5px 10px;border-radius:10px;background:#e6f0fb}
+#odPair .odPath li:not(:last-child){margin-right:14px;position:relative}
+#odPair .odPath li:not(:last-child)::after{content:"›";position:absolute;right:-15px;font-size:20px;color:#6b8bab}
+#odPair #odCode{letter-spacing:.16em;text-indent:.16em}
+#odDigits{letter-spacing:.06em;text-indent:0;white-space:nowrap}

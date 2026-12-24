@@ -4,11 +4,6 @@ window.mountWarehouseDevice = function (config) {
   const $ = id => document.getElementById(id);
   const params = new URLSearchParams(location.search);
   const home = navigator.standalone === true || matchMedia('(display-mode: standalone), (display-mode: minimal-ui), (display-mode: window-controls-overlay)').matches;
-  const works = 'https://woff.worksmobile.com/woff/' + encodeURIComponent(config.woffId);
-  // iPhoneやAndroidがLINE WORKSのアプリに渡すのは line.worksmobile.com の方だけ。woff.worksmobile.com はブラウザに残る。
-  const worksApp = 'https://line.worksmobile.com/woff/' + encodeURIComponent(config.woffId);
-  // WOFFの追加クエリは ID の後に / が必要。
-  const confirmUrl = works+'/?homePair=';
   const enc = s => new TextEncoder().encode(s);
   const b64 = bytes => btoa(String.fromCharCode(...new Uint8Array(bytes))).replaceAll('/','_').replaceAll('+','-').replace(/=+$/,'');
   const random = n => b64(crypto.getRandomValues(new Uint8Array(n)));
@@ -17,8 +12,8 @@ window.mountWarehouseDevice = function (config) {
   const valid = s => typeof s==='string' && /^[\w-]{43}$/.test(s);
   const messages = {
     device_denied:'会社のLINE WORKSアカウントを確認できません。登録状況を管理者にご確認ください。',
-    device_wrong:'番号が違います。自分の画面に出た4桁を入力してください。',
-    device_fresh:'番号を取り直してください。「LINE WORKSを開く」からやり直せます。',
+    device_wrong:'番号が違います。',
+    device_fresh:'番号が切れています。LINE WORKSで出し直してください。',
     device_wait:'10秒待ってから、もう一度お試しください。',
     device_time:'端末の日時を自動設定にして、もう一度お試しください。',
     device_replay:'この操作は送信済みです。最近の記録をご確認ください。',
@@ -75,8 +70,7 @@ window.mountWarehouseDevice = function (config) {
     window.scrollTo(0,0);
   }
   function failStorage() {
-    panel('<h1>この端末に保存できません</h1><p>端末の空き容量やブラウザの設定をご確認ください。LINE WORKSからも在庫を開けます。</p><a class="odGo" id="odWorks">LINE WORKSで開く</a>');
-    $('odWorks').href=worksApp;
+    panel('<h1>この端末に保存できません</h1><p>端末の空き容量やブラウザの設定をご確認ください。LINE WORKSからも在庫を開けます。</p>');
   }
   async function clearDevice() {
     if(ending)return;
@@ -88,91 +82,60 @@ window.mountWarehouseDevice = function (config) {
   async function rejectSession(error) {
     if(device && ['device_expired','device_denied'].includes(error))await clearDevice();
   }
-  async function begin(saved,note='') {
-    const until=Date.now()+15*60000;
-    const pending=valid(saved?.proof)&&saved.until>Date.now()?saved:{proof:random(32),until};
-    const mark=await digest('od2-link:'+pending.proof);
-    await storage(pending);
-    panel('<h1>初回の本人確認</h1><p>一度登録すると、次からはホーム画面から在庫を開けます。</p>'+
-      '<section class="odStep"><b>1</b><div><strong>4桁の番号を確認</strong><a class="odGo" id="odWorks" rel="noreferrer">LINE WORKSを開く</a></div></section>'+
-      '<section class="odStep"><b>2</b><div><label for="odCode">ここに戻って4桁を入力</label>'+
-      '<input type="text" inputmode="numeric" maxlength="4" pattern="[0-9]{4}" placeholder="––––" id="odCode" autocomplete="off" autocapitalize="off">'+
-      '<small>4桁を入れると在庫が開きます。</small></div></section>'+
-      '<small>登録は1人1台、90日間有効です。新しく登録すると前の端末の登録は解除されます。</small><details><summary>LINE WORKSが開かないとき</summary><p>下のボタンで端末の確認用リンクをコピーします。LINE WORKSのグループからいつもの資材管理を開き、右上のⓘで「ホーム用の4桁を表示」を選んで貼り付けてください。</p>'+
-      '<button type="button" id="odCopy">確認用リンクをコピー</button><input readonly id="odManual" aria-label="確認用リンク" hidden></details>');
-    const href=confirmUrl+mark;
-    $('odWorks').href=worksApp+'/?homePair='+mark;
-    $('odWorks').onclick=()=>{ $('odNote').textContent='LINE WORKSで番号を見たら、ホームの青いアイコンから戻ります。' };
-    $('odCopy').onclick=async()=>{
-      try{await navigator.clipboard.writeText(href);$('odCopy').textContent='コピーしました'}
-      catch{const t=$('odManual');t.hidden=false;t.value=href;t.focus();t.select();t.setSelectionRange(0,href.length)}
-    };
+  const info='<svg aria-hidden="true" viewBox="0 0 36 36" width="22" height="22" fill="none"><circle cx="18" cy="18" r="16" stroke="currentColor" stroke-width="2.6"/><path d="M18 16v10" stroke="currentColor" stroke-width="3.4" stroke-linecap="round"/><circle cx="18" cy="10.4" r="2.2" fill="currentColor"/></svg>';
+  async function begin() {
+    await storage(null);
+    panel('<h1>最初の1回だけ番号を入れる</h1>'+
+      '<section class="odStep"><b>1</b><div><strong>LINE WORKSで番号を出す</strong></div>'+
+      '<ol class="odPath"><li>いつもの在庫</li><li aria-label="右上の案内マーク">'+info+'</li><li>ホーム用の番号</li></ol></section>'+
+      '<section class="odStep"><b>2</b><div><label for="odCode">ここに入れる</label>'+
+      '<input type="text" inputmode="numeric" maxlength="7" placeholder="––––––" id="odCode" autocomplete="off" autocapitalize="off"></div></section>'+
+      '<small>1人1台、90日間。別の端末で登録すると、前の端末は外れます。</small>');
     const code=$('odCode'),status=$('odNote');
-    $('odCode').parentElement.append(status);
-    status.textContent=note;
+    code.parentElement.append(status);
     code.oninput=async()=>{
       if(code.disabled)return;
-      const v=code.value=code.value.normalize('NFKC').replace(/\D/g,'').slice(0,4);
-      if(v.length!==4){status.textContent='';return}
+      const v=code.value=code.value.normalize('NFKC').replace(/\D/g,'').slice(0,6);
+      if(v.length!==6){if(v)status.textContent='';return}
       code.disabled=true;status.textContent='確認しています…';
       try{
         const raw=random(32),id=await digest('od2-id:'+raw),key=await importKey(raw);
-        const j=await post({action:'deviceClaim',proof:pending.proof,key:raw,code:v});
+        const j=await post({action:'deviceEnter',key:raw,code:v});
         if(j.id!==id)throw Error('device_fresh');
-        // 登録用の照合値を消し、書き出せない署名鍵だけを残す。
+        // 書き出せない署名鍵だけを端末に残す。
         try{
           await storage({key,id});
           const saved=await storage();
           if(saved?.id!==id||saved.key?.extractable!==false)throw Error('storage');
           location.replace('./');
         }catch{failStorage()}
-      }catch(e){
-        if(e.message==='device_fresh'){try{await begin(null,describe(e))}catch{failStorage()}return}
-        code.disabled=false;code.value='';status.textContent=describe(e);code.focus();
-      }
+      }catch(e){code.disabled=false;code.value='';status.textContent=describe(e);code.focus()}
     };
   }
-  function approve(mark) {
-    if(!valid(mark)||!window.woff?.isInClient?.()){
-      panel('<h1>ホームの青いアイコンに戻る</h1><p>「LINE WORKSが開かないとき」から確認用リンクをコピーし、LINE WORKS内の資材管理でⓘを開いてください。</p>');
-      return;
-    }
-    panel('<h1>ホーム画面から使う</h1><p>自分のスマホで登録を始めたときだけ、番号を表示してください。</p>'+
-      '<button class="odGo" id="odShow" type="button">4桁を表示</button><p class="odHint">届いたリンクからの登録や、他の人への番号の共有はしないでください。</p>');
-    $('odShow').onclick=async()=>{
-      const b=$('odShow');b.disabled=true;$('odNote').textContent='確認しています…';
-      try{
-        let n;
-        do{n=crypto.getRandomValues(new Uint16Array(1))[0]}while(n>=60000);
-        const code=String(n%10000).padStart(4,'0');
-        const start=Date.now();
-        const j=await post({action:'deviceApprove',mark,code,token:woff.getAccessToken()});
-        const expiry=start+j.seconds*1000;
-        panel('<h1>この番号を入力します</h1><output id="odDigits" aria-live="polite"></output><p>ホーム画面の青いアイコンを開き、この番号を入力してください。</p><small>5分間有効です。人には教えないでください。</small>');
-        const out=$('odDigits');out.textContent=code;
-        const check=()=>{
-          if(Date.now()<expiry)return;
-          out.textContent='期限切れ';out.classList.add('odExpired');
-          $('odNote').textContent='ホームの青いアイコンからやり直してください。';
-          document.removeEventListener('visibilitychange',check);
-        };
-        setTimeout(check,Math.max(0,expiry-Date.now()+100));
-        document.addEventListener('visibilitychange',check);
-      }catch(e){b.disabled=false;$('odNote').textContent=describe(e)}
-    };
+  async function issue(button) {
+    const label=button.textContent;
+    button.disabled=true;button.textContent='番号を出しています…';
+    try{
+      const start=Date.now(),j=await post({action:'deviceIssue',token:woff.getAccessToken()});
+      const expiry=start+j.seconds*1000;
+      panel('<h1>青いアイコンに入れる番号</h1><output id="odDigits" aria-live="polite"></output><small>5分で切れます。人には教えないでください。</small><button type="button" id="odBack">在庫に戻る</button>');
+      $('odBack').onclick=()=>location.reload();
+      const out=$('odDigits');out.textContent=j.code.slice(0,3)+' '+j.code.slice(3);
+      const check=()=>{
+        if(Date.now()<expiry)return;
+        out.textContent='期限切れ';out.classList.add('odExpired');
+        document.removeEventListener('visibilitychange',check);
+      };
+      setTimeout(check,Math.max(0,expiry-Date.now()+100));
+      document.addEventListener('visibilitychange',check);
+    }catch(e){button.disabled=false;button.textContent=label;alert(describe(e))}
   }
   function addMenu() {
     const target=$('voiceNote');
     if(!target)return;
     if(!device && window.woff?.isInClient()){
-      target.insertAdjacentHTML('beforebegin','<details id="odPaste"><summary>ホーム用の4桁を表示</summary><label for="odLink">自分でコピーした確認用リンク</label><input id="odLink" type="url" autocomplete="off" autocapitalize="off"><button id="odNext" type="button">次へ</button><p role="status"></p></details>');
-      $('odNext').onclick=()=>{
-        const url=$('odLink').value.trim(),mark=url.split('/?homePair=')[1];
-        if(!valid(mark)||![works,worksApp].some(u=>url===u+'/?homePair='+mark)){
-          $('odPaste').querySelector('p').textContent='ホーム画面の青いアイコンから、自分の確認用リンクをコピーしてください。';return;
-        }
-        approve(mark);
-      };
+      target.insertAdjacentHTML('beforebegin','<button type="button" id="odIssue">ホーム用の番号</button>');
+      $('odIssue').onclick=()=>issue($('odIssue'));
     }
     target.insertAdjacentHTML('beforebegin','<button type="button" id="odForget">ホーム画面の登録を解除</button>');
     $('odForget').onclick=async()=>{
@@ -192,9 +155,9 @@ window.mountWarehouseDevice = function (config) {
   return {
     envelope,rejectSession,messages,addMenu,
     get active(){return !!device},
-    openMovie(n){
+    openMovie(){
       if(!device)return false;
-      location.assign(worksApp+'/?warehouseLesson='+n);
+      alert('動画は、LINE WORKSで開いた在庫の右上の案内から見られます。');
       return true;
     },
     async start(){
@@ -206,26 +169,17 @@ window.mountWarehouseDevice = function (config) {
             await crypto.subtle.sign('HMAC',saved.key,enc('od2-storage-check'));
             device=saved;return 'device';
           }
-          await begin(saved);
+          await begin();
         }catch{failStorage()}
         return 'handled';
       }
-      const pairing=params.has('homePair');
-      try{
-        if(!window.woff)await new Promise((ok,fail)=>{
-          const sdk=document.createElement('script');
-          sdk.charset='utf-8';sdk.src=$('odSdk').dataset.src;
-          sdk.onload=ok;sdk.onerror=()=>fail(Error('LINE WORKSに接続できません'));
-          document.head.append(sdk);
-        });
-        await woff.init({woffId:config.woffId});
-      }
-      catch(e){if(!pairing)throw e;approve(null);return 'handled'}
-      const p=new URLSearchParams(location.search);
-      if(pairing||p.has('homePair')){
-        approve(p.get('homePair')||params.get('homePair'));
-        return 'handled';
-      }
+      if(!window.woff)await new Promise((ok,fail)=>{
+        const sdk=document.createElement('script');
+        sdk.charset='utf-8';sdk.src=$('odSdk').dataset.src;
+        sdk.onload=ok;sdk.onerror=()=>fail(Error('LINE WORKSに接続できません'));
+        document.head.append(sdk);
+      });
+      await woff.init({woffId:config.woffId});
       return 'works';
     },
     episode(){return Number(params.get('warehouseLesson')||new URLSearchParams(location.search).get('warehouseLesson'))}
