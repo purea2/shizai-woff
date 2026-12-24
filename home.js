@@ -275,7 +275,7 @@
      stuck=failed
      const steps=$('homeSteps'),way=embedded()?(field&&!ctx.works?['LINE','トーク','リンク']:['LINE WORKS','掲示板','リンク']):null
      if(failed||!way&&!direct())walkthrough(steps,t,failed)
-     else steps.innerHTML='<div class="homeWhy">'+(way?'<div><b>いま</b><span class="path">'+way.map(w=>'<span>'+w+'</span>').join('›')+'</span></div>':'')+'<div class="new"><b>置くと</b><span class="path"><img alt="" src="app-192.png">登録後は1回で開く</span></div></div>'
+     else steps.innerHTML='<div class="homeWhy">'+(way?'<div><b>いま</b><span class="path">'+way.map(w=>'<span>'+w+'</span>').join('›')+'</span></div>':'')+'<div class="new"><b>置くと</b><span class="path"><img alt="" src="icon-192.png">登録後は1回で開く</span></div></div>'
      $('homeInstall').querySelector('small').textContent=direct()?'':(apple?'Safari':'ブラウザ')+'で追加後、最初の1回だけ番号を入れます'
      if(!dialog.open)dialog.showModal()
      paint()

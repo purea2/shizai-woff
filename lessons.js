@@ -7,7 +7,8 @@ window.mountStockLessons=function mountStockLessons(ctx){
     ["探さなくてOK！声で入力","2個と聞き取られたら、＋で3個に修正","0:33"],
     ["アプリを開かずLINEで完結","個数を忘れたら、本人が2分以内に回答","0:31"],
     ["注文書1枚でまとめて登録","まだ届いていない品はチェックしない","0:34"],
-    ["間違えても大丈夫！簡単取り消し","「最近の記録」から戻して残数を確認","0:29"]
+    ["間違えても大丈夫！簡単取り消し","「最近の記録」から戻して残数を確認","0:29"],
+    ["ホーム画面からすぐ開く","iPhoneで青いアイコンを置いて、番号を入れる","0:58"]
   ];
   const play='<svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20" fill="none"><circle cx="12" cy="12" r="10" stroke="currentColor" stroke-width="1.9"/><path d="M9 6.9 17 12l-8 5.1Z" fill="currentColor"/></svg>';
   const launch=document.createElement('button');
@@ -71,7 +72,7 @@ window.mountStockLessons=function mountStockLessons(ctx){
     topics.forEach(([title,desc,duration],i)=>{
       const b=document.createElement('button');b.type='button';b.className='ls-episode';
       if(i===2)return;
-      b.innerHTML='<img alt="" width="76" height="72" loading="lazy" src="'+base+(i+1)+'.jpg?v=1222"><span class="ls-details"><span class="ls-number">第'+(i+1)+'話 <span>'+duration+'</span></span><b>'+title+'</b><small>'+desc+'</small></span>'+play;
+      b.innerHTML='<img alt="" width="76" height="72" loading="lazy" src="'+(i===5?'lesson6.jpg?v=1':base+(i+1)+'.jpg?v=1222')+'"><span class="ls-details"><span class="ls-number">第'+(i+1)+'話 <span>'+duration+'</span></span><b>'+title+'</b><small>'+desc+'</small></span>'+play;
       if(ctx.paired?.())b.querySelector('small').textContent='LINE WORKSで再生';
       b.onclick=()=>{if(ctx.openMovie?.(i+1))return;returnY=dialog.scrollTop;watch(i)};list.append(b);rows[i]=b;
     });
@@ -84,7 +85,7 @@ window.mountStockLessons=function mountStockLessons(ctx){
     issue.hidden=end.hidden=true;
   }
   async function watch(i){
-    if(![0,1,3,4].includes(i))return;
+    if(![0,1,3,4,5].includes(i))return;
     stop();last=i;menu.hidden=true;back.hidden=false;shut.hidden=true;stage.hidden=false;dialog.setAttribute('data-watch','');
     heading.textContent=topics[i][0];dialog.scrollTop=0;wait.hidden=false;progress.removeAttribute('value');
     const v=video=document.createElement('video');
@@ -156,5 +157,5 @@ window.mountStockLessons=function mountStockLessons(ctx){
   dialog.addEventListener('close',()=>{if(!dialog.open){if(video&&!launch.hidden){dialog.showModal();goBack(true);return}goBack(false);if(!launch.hidden)launch.focus({preventScroll:true})}});
   document.addEventListener('visibilitychange',()=>{if(document.hidden)video?.pause()});
   window.addEventListener('pagehide',()=>video?.pause());
-  return {showEpisode(n){if([1,2,4,5].includes(n)&&ctx.valid()){launch.click();if(dialog.open)rows[n-1]?.click()}},opened:()=>dialog.open,access(ok){launch.hidden=!ok;if(launch.hidden)close()},close};
+  return {showEpisode(n){if([1,2,4,5,6].includes(n)&&ctx.valid()){launch.click();if(dialog.open)rows[n-1]?.click()}},opened:()=>dialog.open,access(ok){launch.hidden=!ok;if(launch.hidden)close()},close};
 };

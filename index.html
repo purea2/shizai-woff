@@ -5,9 +5,9 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>小田原営業所倉庫</title>
 <meta name="theme-color" content="#1d5fa8">
-<link rel="apple-touch-icon" href="./app-192.png?c=1">
+<link rel="apple-touch-icon" href="./icon-180.png">
 <link rel="manifest" href="./home.webmanifest">
-<script src="./home.js?c=od24c"></script>
+<script src="./home.js?c=od24d"></script>
 <style>
 /* VOICE 倉庫の棚の前で、片手で数を直す道具。静かで大きく、押し間違えにくい
    IDEA  倉庫の棚札（品名の札に、規格ごとの数が並ぶ）
@@ -367,7 +367,7 @@ body.stockReady .titleRow h1{display:flex;align-items:center;gap:8px}
 <script src="materials.js?c=27"></script>
 <script src="snd.js?c=8"></script>
 <script src="receipt.js?c=27"></script>
-<script src="lessons.js?c=od24"></script>
+<script src="lessons.js?c=od24d"></script>
 <script src="pair.js?c=od24c"></script>
 <script>
 {
@@ -438,7 +438,7 @@ body.stockReady .titleRow h1{display:flex;align-items:center;gap:8px}
       blocked:()=>pending.size?showConfirm():toast('処理が終わってから操作してください',null,true),
       works:true,warehouse:true,direct:false,mode:'ready',cue,home:()=>'warehouse',admin:()=>false,
       async movie(n,signal){
-        if(terminal.active||!ready||![1,2,4,5].includes(n)||!token)throw Error('not_signed_in');
+        if(terminal.active||!ready||![1,2,4,5,6].includes(n)||!token)throw Error('not_signed_in');
         const value=woff.getAccessToken();
         if(!value)throw Error('not_signed_in');
         const res=await fetch('https://gora-stock-693afd.delibage2.chatgpt.site/lessons/warehouse/'+n,{
