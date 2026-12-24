@@ -72,7 +72,8 @@ window.mountStockLessons=function mountStockLessons(ctx){
       const b=document.createElement('button');b.type='button';b.className='ls-episode';
       if(i===2)return;
       b.innerHTML='<img alt="" width="76" height="72" loading="lazy" src="'+base+(i+1)+'.jpg?v=1222"><span class="ls-details"><span class="ls-number">第'+(i+1)+'話 <span>'+duration+'</span></span><b>'+title+'</b><small>'+desc+'</small></span>'+play;
-      b.onclick=()=>{returnY=dialog.scrollTop;watch(i)};list.append(b);rows[i]=b;
+      if(ctx.paired?.())b.querySelector('small').textContent='LINE WORKSで再生';
+      b.onclick=()=>{if(ctx.openMovie?.(i+1))return;returnY=dialog.scrollTop;watch(i)};list.append(b);rows[i]=b;
     });
   }
   function stop(){
@@ -155,5 +156,5 @@ window.mountStockLessons=function mountStockLessons(ctx){
   dialog.addEventListener('close',()=>{if(!dialog.open){if(video&&!launch.hidden){dialog.showModal();goBack(true);return}goBack(false);if(!launch.hidden)launch.focus({preventScroll:true})}});
   document.addEventListener('visibilitychange',()=>{if(document.hidden)video?.pause()});
   window.addEventListener('pagehide',()=>video?.pause());
-  return {opened:()=>dialog.open,access(ok){launch.hidden=!ok;if(launch.hidden)close()},close};
+  return {showEpisode(n){if([1,2,4,5].includes(n)&&ctx.valid()){launch.click();if(dialog.open)rows[n-1]?.click()}},opened:()=>dialog.open,access(ok){launch.hidden=!ok;if(launch.hidden)close()},close};
 };

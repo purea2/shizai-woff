@@ -7,7 +7,7 @@
 <meta name="theme-color" content="#1d5fa8">
 <link rel="apple-touch-icon" href="./app-192.png?c=1">
 <link rel="manifest" href="./home.webmanifest">
-<script src="./home.js?c=9"></script>
+<script src="./home.js?c=od24"></script>
 <style>
 /* VOICE 倉庫の棚の前で、片手で数を直す道具。静かで大きく、押し間違えにくい
    IDEA  倉庫の棚札（品名の札に、規格ごとの数が並ぶ）
@@ -274,6 +274,8 @@ body.stockReady .titleRow h1{display:flex;align-items:center;gap:8px}
 
 .stockDialog .top h3,.tag h2{text-wrap:balance;overflow-wrap:anywhere}.stockDialog .top button{flex-shrink:0}
 </style>
+<link rel="stylesheet" href="pair.css?c=od24">
+<meta name="referrer" content="no-referrer">
 </head>
 <body>
 <header>
@@ -358,14 +360,15 @@ body.stockReady .titleRow h1{display:flex;align-items:center;gap:8px}
   </div>
 </div>
 
-<script charset="utf-8" src="https://static.worksmobile.net/static/wm/woff/edge/3.7.4/sdk.js"></script>
+<script type="text/plain" id="odSdk" data-src="https://static.worksmobile.net/static/wm/woff/edge/3.7.4/sdk.js"></script>
 <script src="config.js"></script>
 <script src="stock.js?c=27"></script>
 <script src="device.js?c=8"></script>
 <script src="materials.js?c=27"></script>
 <script src="snd.js?c=8"></script>
 <script src="receipt.js?c=27"></script>
-<script src="lessons.js?c=1223"></script>
+<script src="lessons.js?c=od24"></script>
+<script src="pair.js?c=od24"></script>
 <script>
 {
   const $ = id => document.getElementById(id);
@@ -377,18 +380,21 @@ body.stockReady .titleRow h1{display:flex;align-items:center;gap:8px}
   let readGeneration=0;
   function prioritizeInput(){if(ready&&reading){readGeneration++;reading=false}}
 
+  const terminal=mountWarehouseDevice(CONFIG);
+  let lessonPlayer;
   async function api(body) {
     const controller=new AbortController();
     const timer=setTimeout(()=>controller.abort(),36000);
     try{
-    const res = await fetch(CONFIG.gasUrl, { signal:controller.signal,method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(Object.assign({ token }, body)) });
+    const res = await fetch(CONFIG.gasUrl, { signal:controller.signal,method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(await terminal.envelope(body,token)) });
     const j = await res.json();
+    if(!j.ok)await terminal.rejectSession(j.error);
     if (res.ok===false || !j.ok) throw new Error(j.error || 'error');
     return j;
     }finally{clearTimeout(timer)}
   }
 
-  const ERR = { offline:'通信できないため、保存していません。電波の良い所でもう一度お試しください。',duplicate_id:'同じ番号の資材が複数あります。管理者にお知らせください。',capacity:'倉庫で使える品目番号が足りません。管理者にお知らせください。', changed:'ほかの人が更新しました。最新の数を確認してください。',busy:'処理が終わってから操作してください。',unavailable:'接続を確認できません。もう一度読み込んでください。',uncertain:'数を再入力する前に最近の記録を確認してください。', not_signed_in: 'ラインワークスから開いてください', not_member: 'ラインワークスのログインが切れました。開き直してください', other_company: 'この会社の人だけが使えます', below_zero: '0より少なくはできません', no_item: 'その品目が見つかりません（だれかが消したかもしれません）', bad_delta: '数の指定が正しくありません',
+  const ERR = { ...terminal.messages, offline:'通信できないため、保存していません。電波の良い所でもう一度お試しください。',duplicate_id:'同じ番号の資材が複数あります。管理者にお知らせください。',capacity:'倉庫で使える品目番号が足りません。管理者にお知らせください。', changed:'ほかの人が更新しました。最新の数を確認してください。',busy:'処理が終わってから操作してください。',unavailable:'接続を確認できません。もう一度読み込んでください。',uncertain:'数を再入力する前に最近の記録を確認してください。', not_signed_in: 'ラインワークスから開いてください', not_member: 'ラインワークスのログインが切れました。開き直してください', other_company: 'この会社の人だけが使えます', below_zero: '0より少なくはできません', no_item: 'その品目が見つかりません（だれかが消したかもしれません）', bad_delta: '数の指定が正しくありません',
     duplicate: '同じ種類・品名・規格のものが、もうあります', need_name: '種類と品名を入れてください', too_long: '文字が長すぎます', bad_qty: '数は0〜9999で入れてください' };
   const label = s => tidy(s).replace(/^資材管理表\s*/, '').replace(/^[（(](.*)[）)]$/, '$1') || tidy(s);
   const errText = e => e.detail||ERR[e.message]||'通信結果を確認できません。最近の記録を確認してください。';
@@ -426,12 +432,13 @@ body.stockReady .titleRow h1{display:flex;align-items:center;gap:8px}
   });
 
   if(window.mountStockLessons){
-    const lessons=window.mountStockLessons({
+    const lessons=lessonPlayer=window.mountStockLessons({
+      paired:()=>terminal.active,openMovie:n=>terminal.openMovie(n),
       valid:()=>ready&&!!token&&!pending.size&&!busy.size&&!confirming&&!sortDraft&&!$('sheet').classList.contains('on'),
       blocked:()=>pending.size?showConfirm():toast('処理が終わってから操作してください',null,true),
       works:true,warehouse:true,direct:false,mode:'ready',cue,home:()=>'warehouse',admin:()=>false,
       async movie(n,signal){
-        if(!ready||![1,2,4,5].includes(n)||!token)throw Error('not_signed_in');
+        if(terminal.active||!ready||![1,2,4,5].includes(n)||!token)throw Error('not_signed_in');
         const value=woff.getAccessToken();
         if(!value)throw Error('not_signed_in');
         const res=await fetch('https://gora-stock-693afd.delibage2.chatgpt.site/lessons/warehouse/'+n,{
@@ -1630,12 +1637,14 @@ body.stockReady .titleRow h1{display:flex;align-items:center;gap:8px}
   setInterval(()=>{if(lost&&!document.hidden)load()},20000);
   window.addEventListener('online',()=>{if(lost)load()});
   async function load() {
+    if(document.body.classList.contains('odPairing'))return;
     if(view==='log'&&logArmed)return;
     if(reading||sending||confirming||pending.size||busy.size||tools.opened()||sortDraft||$('sheet').classList.contains('on'))return;
     const generation=++readGeneration;
     reading=true;
     try {
       const j = await api({ action: 'list' });
+      if(document.body.classList.contains('odPairing'))return;
       uniqueRows(j.items);
       if(generation!==readGeneration)return;
       if(sending||pending.size||confirming||tools.opened()||$('sheet').classList.contains('on'))return;
@@ -1653,7 +1662,7 @@ body.stockReady .titleRow h1{display:flex;align-items:center;gap:8px}
 
   document.addEventListener('click',e=>{
     if(e.target.closest('button'))prioritizeInput();
-    if(!ready && e.target.closest('#retryList'))return;
+    if(!ready && e.target.closest('#retryList,#odPair'))return;
     if((reading||sending||busy.size)&&!tools.opened()&&!(confirming&&e.target.closest('#main button[data-id]'))){e.stopImmediatePropagation();return}
     if(!ready || (pending.size && e.target.closest('.tabs,.ed,.sort,.addbtn'))){
       e.stopImmediatePropagation();if(ready)showConfirm();
@@ -1661,10 +1670,17 @@ body.stockReady .titleRow h1{display:flex;align-items:center;gap:8px}
   },true);
   window.addEventListener('load', async () => {
     try {
-      await woff.init({ woffId: CONFIG.woffId });
-      if (!woff.isInClient() && !woff.isLoggedIn()) { woff.login(); return; }
-      token = woff.getAccessToken();
-      load();
+      const mode=await terminal.start();
+      if(mode==='handled')return;
+      if(mode==='device'){
+        token='local-device'; // 表示制御だけ。署名リクエストにトークンを付けない。
+      }else{
+        if (!woff.isInClient() && !woff.isLoggedIn()) { woff.login(); return; }
+        token = woff.getAccessToken();
+      }
+      terminal.addMenu();
+      await load();
+      if(mode==='works' && ready)lessonPlayer?.showEpisode(terminal.episode());
     } catch (e) {
       $('main').innerHTML = '<p class="msg">ラインワークスのアプリから開いてください。<br>（' + esc(e.message || e) + '）</p>';
       $('me').textContent = '';

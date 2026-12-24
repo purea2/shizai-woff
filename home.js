@@ -79,6 +79,26 @@
  @media(max-width:350px){.homeWhy .path span{padding:6px 5px;font-size:12px}.homeGo li{grid-template-columns:28px 72px minmax(0,1fr);gap:8px}}
  @media(prefers-reduced-motion:no-preference){.homeHere{animation:homeBob 1.1s ease-in-out infinite}@keyframes homeBob{50%{transform:translateY(5px)}}}
  `
+ guideStyle.textContent+=`
+ .odSafari{margin:0 0 10px;background:white;border-radius:18px;border:1px solid #dbe6f0;padding:13px 12px;color:#133757}
+ .odSafari strong{display:flex;align-items:center;gap:9px;font-size:17px;line-height:1.35}
+ .odSafari strong b{background:#125daa;display:grid;place-items:center;color:white;border-radius:50%;width:28px;height:28px;font-size:15px;flex:none}
+ .odSafari .odBar{display:flex;align-items:center;gap:6px;margin:11px 0 9px;color:#334960}
+ .odSafari .odBar>span,.odSafari .odBar>i{display:flex;align-items:center;justify-content:center;background:#e8edf2;height:41px;border-radius:26px}
+ .odSafari .odBar>i{flex:0 0 41px}
+ .odSafari .odBar>span{flex:1;min-width:0;justify-content:space-between;padding:0 9px;gap:4px;font:600 13px system-ui}
+ .odSafari .odBar svg{width:21px;height:21px;flex:none}
+ .odSafari .odBar em{display:grid;place-items:center;border:3px solid #e1511e;border-radius:50%;width:37px;height:37px;flex:none;margin-left:-7px;background:white;color:#0e3456}
+ .odSafari .odBar small{font:inherit;white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
+ .odSafari p,.odAfter{margin:0;font-size:14px;line-height:1.5;color:#405e76}
+ .odAfter{font-weight:650;text-align:center;margin:13px 0 0}
+ .homeGo.odCompact li{min-height:60px;grid-template-columns:28px 60px minmax(0,1fr);gap:10px;padding:8px 12px}
+ .homeGo.odCompact .pic{height:42px;background:none}
+ .homeGo.odCompact .pic span{outline:0;padding:0}
+ .homeGo.odCompact .pic .blue{padding:2px 9px}
+ .homeGo.odCompact .odOn{display:block;border-radius:20px;background:#118552;padding:3px;width:42px;height:25px}
+ .homeGo.odCompact .odOn:after{content:"";display:block;margin-left:auto;width:19px;height:19px;border-radius:50%;background:white}
+ `
  document.head.append(guideStyle)
  // 今のブラウザに合う手順だけを出す。見分けられない時の逃げ道は「うまくいかない時」に畳む。
  const ua=navigator.userAgent,tablet=/iPad/.test(ua)||navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1
@@ -87,12 +107,12 @@
    if(navigator.brave||/Brave/i.test(ua))return 'brave'
    if(/CriOS/i.test(ua))return 'chrome'
    if(/FxiOS|EdgiOS|OPiOS|OPT\/|DuckDuckGo|GSA\//i.test(ua))return 'other'
-   // iOS 26 からは、共有が「…」の中に入った。
+   // 同じOSでもレイアウトが違う。画面の端に矢印を固定しない。
    return Number(ua.match(/Version\/(\d+)/)?.[1]||26)>=26?'safari':'safariOld'
  }
  function walkthrough(panel,t,failed=false,page=false){
    const kind=browserKind()
-   const row=list=>'<ol class="homeGo">'+list.map(([pic,label,hint,safe],i)=>'<li><em>'+(i+1)+'</em><span class="pic" aria-hidden="true"><span'+(pic==='追加'?' class="blue"':'')+'>'+pic+'</span></span><div><strong>'+label+'</strong>'+(hint?'<small'+(safe?' class="safe"':'')+'>'+hint+'</small>':'')+'</div></li>').join('')+'</ol>'
+   const row=(list,offset=0)=>'<ol class="homeGo">'+list.map(([pic,label,hint,safe],i)=>'<li><em>'+(i+1+offset)+'</em><span class="pic" aria-hidden="true"><span'+(pic==='追加'?' class="blue"':'')+'>'+pic+'</span></span><div><strong>'+label+'</strong>'+(hint?'<small'+(safe?' class="safe"':'')+'>'+hint+'</small>':'')+'</div></li>').join('')+'</ol>'
    const here=(way='')=>page?'<div class="homeHere '+way+'">まずここ '+arrow+'</div>':''
    const help=(text,app)=>'<details class="homeHelp"><summary>うまくいかない時</summary><p>'+text+'</p>'+(app?copy(app):'')+'</details>'
    const copy=app=>'<button class="homeCopy" type="button" data-app="'+app+'">'+app+'用のリンクをコピー</button><input readonly class="homeAddress" aria-label="リンク" hidden><div class="homeStatus" role="status"></div>'
@@ -102,8 +122,20 @@
    const appleHelp='「ホーム画面に追加」が無い時は、一番下の「アクションを編集」を押し、「ホーム画面に追加」の＋を押します。'
    if(failed)panel.innerHTML=move('ブラウザを開けませんでした',apple?'Safari':'Chrome')
    else if(kind==='brave'||kind==='other')panel.innerHTML=move('Safariで開いてください','Safari')
-   else if(kind==='safari')panel.innerHTML=row(tablet?[shared('右上'),put,end]:[[dots(),'右下の「…」','なければ2へ'],shared(),put,end])+help(appleHelp,'')+(tablet?'':here())
-   else if(kind==='safariOld')panel.innerHTML=row([shared(tablet?'右上':'下のまん中'),[plus,'ホーム画面に追加','下へ送ると出ます'],end])+help(appleHelp,'')+(tablet?'':here('center'))
+   else if(kind==='safari'||kind==='safariOld'){
+     const lines=icon('M4 6h16M4 12h13M4 18h9')
+     const back=icon('M15 5l-7 7 7 7'),reload=icon('M18 7a8 8 0 1 0 1.6 9 M18 2v6h-6')
+     const tabs=icon('M8 8h12v12H8zM4 15V4h11')
+     const menu='<div class="odSafari"><strong><b>1</b>アドレス欄の左の三本線</strong>'+
+       '<div class="odBar" aria-hidden="true"><i>'+back+'</i><span><em>'+lines+'</em><small>purea2.github.io</small>'+reload+'</span><i>'+tabs+'</i></div>'+
+       '<p>「…」ならそこをタップ。<br>共有ボタンが見えていれば②へ。</p></div>'
+     const showMenu=kind==='safari'&&!tablet
+     const list=[shared(),[plus,'ホーム画面に追加','共有メニューを下にスクロール']]
+     if(kind==='safari')list.push(['<i class="odOn"></i>','ウェブアプリとして開く','表示されたらオンにする'])
+     list.push(end)
+     panel.innerHTML=(showMenu?menu:'')+row(list,showMenu?1:0).replace('class="homeGo"','class="homeGo odCompact"')+
+       '<p class="odAfter">追加したら、ホームの青いアイコンを開いて<br>初回だけ4桁を入力します。</p>'+help(appleHelp,'')
+   }
    else if(kind==='chrome')panel.innerHTML=row([shared('アドレス欄の右はし'),put,end])+help(appleHelp,'Safari')
    else panel.innerHTML=(kind==='android'?here('up'):'')+row([[dots(true),kind==='android'?'右上の「︙」':'メニューを開く',kind==='android'?'':'「︙」や「≡」'],[plus,'ホーム画面に追加','「アプリをインストール」のことも'],['追加','追加','「インストール」のことも']])+help('項目が無い時は、Chromeで開いてください。','Chrome')
    for(const b of panel.querySelectorAll('.homeCopy'))b.onclick=async()=>{
@@ -166,13 +198,13 @@
      again.onclick=()=>{added=false;changed()}
      changed=()=>{
        go.hidden=!added
-       if(added){title.textContent='ホーム画面に置けました';panel.innerHTML='<p class="homeSub">次からは、このアイコンを押すだけです。</p>';again.hidden=false;return}
+       if(added){title.textContent='ホーム画面に置けました';panel.innerHTML='<p class="homeSub">ホームの青いアイコンを開き、初回だけLINE WORKSで4桁を確認します。</p>';again.hidden=false;return}
        again.hidden=true
        if(pending){
          title.textContent='押すと置けます'
          panel.innerHTML='<button type="button" class="homeCopy">アイコンを置く</button>'
          panel.querySelector('button').onclick=()=>ask(installed,()=>{},()=>{})
-       }else{title.textContent=/brave|other/.test(browserKind())?'ホーム画面に置く':'この順に押すだけ';walkthrough(panel,t,false,true)}
+       }else{title.textContent=/brave|other/.test(browserKind())?'ホーム画面に置く':'ホーム画面に追加';walkthrough(panel,t,false,true)}
      }
      changed()
      detect(t).then(ok=>{if(ok)installed()})
@@ -234,7 +266,7 @@
    }
    $('homeLater').onclick=()=>{
      dismiss()
-     ctx.toast?.('あとから在庫一覧の下で追加できます')
+     ctx.toast?.('あとから右上のⓘで追加できます')
    }
    $('homeAlready').onclick=()=>{installed();if($('infoMenu').open)$('infoMenu').close();ctx.toast?.('わかりました')}
    // 先に「何が楽になるか」を見せてから、ブラウザを開く。
@@ -243,8 +275,8 @@
      stuck=failed
      const steps=$('homeSteps'),way=embedded()?(field&&!ctx.works?['LINE','トーク','リンク']:['LINE WORKS','掲示板','リンク']):null
      if(failed||!way&&!direct())walkthrough(steps,t,failed)
-     else steps.innerHTML='<div class="homeWhy">'+(way?'<div><b>いま</b><span class="path">'+way.map(w=>'<span>'+w+'</span>').join('›')+'</span></div>':'')+'<div class="new"><b>置くと</b><span class="path"><img alt="" src="app-192.png">1回で開く</span></div></div>'
-     $('homeInstall').querySelector('small').textContent=direct()?'':'最初の1回だけ。'+(apple?'Safari':'ブラウザ')+'が開きます'
+     else steps.innerHTML='<div class="homeWhy">'+(way?'<div><b>いま</b><span class="path">'+way.map(w=>'<span>'+w+'</span>').join('›')+'</span></div>':'')+'<div class="new"><b>置くと</b><span class="path"><img alt="" src="app-192.png">登録後は1回で開く</span></div></div>'
+     $('homeInstall').querySelector('small').textContent=direct()?'':(apple?'Safari':'ブラウザ')+'で追加後、初回だけ4桁を確認'
      if(!dialog.open)dialog.showModal()
      paint()
    }
