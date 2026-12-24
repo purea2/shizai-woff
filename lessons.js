@@ -8,7 +8,7 @@ window.mountStockLessons=function mountStockLessons(ctx){
     ["アプリを開かずLINEで完結","個数を忘れたら、本人が2分以内に回答","0:31"],
     ["注文書1枚でまとめて登録","まだ届いていない品はチェックしない","0:34"],
     ["間違えても大丈夫！簡単取り消し","「最近の記録」から戻して残数を確認","0:29"],
-    ["ホーム画面からすぐ開く","iPhoneで青いアイコンを置いて、番号を入れる","0:58"]
+    ["次からワンタップで起動","iPhoneで青いアイコンを置いて、番号を入れる","0:58"]
   ];
   const play='<svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20" fill="none"><circle cx="12" cy="12" r="10" stroke="currentColor" stroke-width="1.9"/><path d="M9 6.9 17 12l-8 5.1Z" fill="currentColor"/></svg>';
   const launch=document.createElement('button');
