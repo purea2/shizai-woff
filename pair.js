@@ -5,6 +5,8 @@ window.mountWarehouseDevice = function (config) {
   const params = new URLSearchParams(location.search);
   const home = navigator.standalone === true || matchMedia('(display-mode: standalone), (display-mode: minimal-ui), (display-mode: window-controls-overlay)').matches;
   const works = 'https://woff.worksmobile.com/woff/' + encodeURIComponent(config.woffId);
+  // iPhoneやAndroidがLINE WORKSのアプリに渡すのは line.worksmobile.com の方だけ。woff.worksmobile.com はブラウザに残る。
+  const worksApp = 'https://line.worksmobile.com/woff/' + encodeURIComponent(config.woffId);
   // WOFFの追加クエリは ID の後に / が必要。
   const confirmUrl = works+'/?homePair=';
   const enc = s => new TextEncoder().encode(s);
@@ -74,7 +76,7 @@ window.mountWarehouseDevice = function (config) {
   }
   function failStorage() {
     panel('<h1>この端末に保存できません</h1><p>端末の空き容量やブラウザの設定をご確認ください。LINE WORKSからも在庫を開けます。</p><a class="odGo" id="odWorks">LINE WORKSで開く</a>');
-    $('odWorks').href=works;
+    $('odWorks').href=worksApp;
   }
   async function clearDevice() {
     if(ending)return;
@@ -99,7 +101,7 @@ window.mountWarehouseDevice = function (config) {
       '<small>登録は1人1台、90日間有効です。新しく登録すると前の端末の登録は解除されます。</small><details><summary>LINE WORKSが開かないとき</summary><p>下のボタンで端末の確認用リンクをコピーします。LINE WORKSのグループからいつもの資材管理を開き、右上のⓘで「ホーム用の4桁を表示」を選んで貼り付けてください。</p>'+
       '<button type="button" id="odCopy">確認用リンクをコピー</button><input readonly id="odManual" aria-label="確認用リンク" hidden></details>');
     const href=confirmUrl+mark;
-    $('odWorks').href=href;
+    $('odWorks').href=worksApp+'/?homePair='+mark;
     $('odWorks').onclick=()=>{ $('odNote').textContent='LINE WORKSで番号を見たら、ホームの青いアイコンから戻ります。' };
     $('odCopy').onclick=async()=>{
       try{await navigator.clipboard.writeText(href);$('odCopy').textContent='コピーしました'}
@@ -165,8 +167,8 @@ window.mountWarehouseDevice = function (config) {
     if(!device && window.woff?.isInClient()){
       target.insertAdjacentHTML('beforebegin','<details id="odPaste"><summary>ホーム用の4桁を表示</summary><label for="odLink">自分でコピーした確認用リンク</label><input id="odLink" type="url" autocomplete="off" autocapitalize="off"><button id="odNext" type="button">次へ</button><p role="status"></p></details>');
       $('odNext').onclick=()=>{
-        const url=$('odLink').value.trim(),mark=url.slice(confirmUrl.length);
-        if(!valid(mark)||url!==confirmUrl+mark){
+        const url=$('odLink').value.trim(),mark=url.split('/?homePair=')[1];
+        if(!valid(mark)||![works,worksApp].some(u=>url===u+'/?homePair='+mark)){
           $('odPaste').querySelector('p').textContent='ホーム画面の青いアイコンから、自分の確認用リンクをコピーしてください。';return;
         }
         approve(mark);
@@ -192,7 +194,7 @@ window.mountWarehouseDevice = function (config) {
     get active(){return !!device},
     openMovie(n){
       if(!device)return false;
-      location.assign(works+'/?warehouseLesson='+n);
+      location.assign(worksApp+'/?warehouseLesson='+n);
       return true;
     },
     async start(){
